@@ -3,15 +3,17 @@
  * with their status history, so trust can be evaluated at the credential's issuance time.
  *
  * MockTrustListProvider reads the same entry format as trust-list-c2pa (entries/<list>/*.yaml
- * plus PEM files), so entries can be copied straight from that repo. An ETSI TS 119 602 / JWS
- * provider against the published trust-list-c2pa lists is planned behind the same interface.
+ * plus PEM files), so entries can be copied straight from that repo. EtsiTrustListProvider
+ * (./etsi.ts) verifies and reads the signed lists trust-list-c2pa publishes.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import * as x509 from "@peculiar/x509";
 import YAML from "yaml";
 import { ConfigError, resolvePath, type VerifierConfig } from "../config.js";
+import type { FetchLike } from "../stages/did.js";
+import { EtsiTrustListProvider } from "./etsi.js";
 
 x509.cryptoProvider.set(webcrypto as unknown as Crypto);
 
@@ -30,9 +32,27 @@ export interface TrustAnchor {
   statusHistory: StatusChange[];
 }
 
+export interface TrustListStatus {
+  provider: string;
+  [k: string]: unknown;
+}
+
 export interface TrustListProvider {
   readonly description: string;
+  /** Throws TrustListError when the list cannot be loaded or fails verification. */
   anchors(): Promise<TrustAnchor[]>;
+  status(): TrustListStatus;
+}
+
+/** The trust list itself could not be used (not the signer's fault): reported as indeterminate. */
+export class TrustListError extends Error {
+  constructor(
+    readonly code: "TRUST_LIST_UNAVAILABLE" | "TRUST_LIST_INVALID" | "TRUST_LIST_STALE",
+    message: string,
+    readonly detail: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
 }
 
 export class MockTrustListProvider implements TrustListProvider {
@@ -79,11 +99,44 @@ export class MockTrustListProvider implements TrustListProvider {
   async anchors(): Promise<TrustAnchor[]> {
     return this.list;
   }
+
+  status(): TrustListStatus {
+    return { provider: "mock", anchors: this.list.length };
+  }
 }
 
-export function createTrustListProvider(config: VerifierConfig): TrustListProvider {
+export function createTrustListProvider(config: VerifierConfig, fetchImpl: FetchLike): TrustListProvider {
   if (config.trustList.mode === "mock" && config.trustList.mock) {
     return new MockTrustListProvider(resolvePath(config, config.trustList.mock.entries), resolvePath(config, config.trustList.mock.baseDir));
+  }
+  if (config.trustList.mode === "etsi" && config.trustList.etsi) {
+    const e = config.trustList.etsi;
+    const source = /^https?:\/\//.test(e.source) ? e.source : resolvePath(config, e.source);
+    const pinnedPath = resolvePath(config, e.pinnedSigner);
+    let pem: string;
+    try {
+      pem = readFileSync(pinnedPath, "utf8");
+    } catch (err) {
+      throw new ConfigError(`trustList.etsi.pinnedSigner: cannot read ${pinnedPath}: ${(err as Error).message}`);
+    }
+    if (e.pinnedSignerSha256) {
+      const der = Buffer.from(new x509.X509Certificate(pem).rawData);
+      const fp = createHash("sha256").update(der).digest("hex");
+      if (fp !== e.pinnedSignerSha256.replace(/:/g, "").toLowerCase()) {
+        throw new ConfigError(`trustList.etsi.pinnedSigner: SHA-256 of ${pinnedPath} is ${fp}, but the config pins ${e.pinnedSignerSha256}`);
+      }
+    }
+    return new EtsiTrustListProvider({
+      source,
+      list: e.list,
+      schemeName: e.schemeName,
+      pinnedSignerPem: pem,
+      minSequence: e.minSequence,
+      stateFile: e.stateFile ? resolvePath(config, e.stateFile) : undefined,
+      refreshSeconds: e.refreshSeconds,
+      compareJson: e.compareJson,
+      fetch: fetchImpl,
+    });
   }
   throw new ConfigError(`trustList.mode "${config.trustList.mode}" is not supported in this version`);
 }

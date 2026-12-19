@@ -17,7 +17,7 @@ import * as x509 from "@peculiar/x509";
 import { calculateJwkThumbprint } from "jose";
 import type { VerifierConfig } from "../config.js";
 import { StageFailure } from "../report.js";
-import { statusAt, type TrustAnchor, type TrustListProvider } from "../trustlist/provider.js";
+import { statusAt, TrustListError, type TrustAnchor, type TrustListProvider } from "../trustlist/provider.js";
 import { didWebOrigin } from "./did.js";
 
 export interface TrustListOutcome {
@@ -208,7 +208,18 @@ export async function checkTrustList(
   }
 
   // d. chain to an anchor
-  const anchors = await provider.anchors();
+  let anchors: TrustAnchor[];
+  try {
+    anchors = await provider.anchors();
+  } catch (e) {
+    if (!(e instanceof TrustListError)) throw e;
+    // The list itself is unusable: the signer's standing cannot be decided either way.
+    throw new StageFailure(e.code, `${e.message} The signer's trust-list status cannot be determined.`, {
+      trustList: provider.description,
+      ...e.detail,
+      checksBeforeTrustList: checks,
+    }, "indeterminate");
+  }
   let built: { chain: x509.X509Certificate[]; anchor: TrustAnchor } | null = null;
   try {
     built = await buildChain(certs, anchors);

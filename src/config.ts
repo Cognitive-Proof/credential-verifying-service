@@ -42,8 +42,19 @@ export interface VerifierConfig {
   path: string;
   trqp: { registries: RegistryConfig[] };
   trustList: {
-    mode: "mock";
+    mode: "mock" | "etsi";
     mock?: { entries: string; baseDir: string };
+    etsi?: {
+      source: string;
+      list: string;
+      schemeName: string;
+      pinnedSigner: string;
+      pinnedSignerSha256?: string;
+      minSequence: number;
+      stateFile?: string;
+      refreshSeconds: number;
+      compareJson: boolean;
+    };
     requiredEku: string[];
     checkAtVerificationTime: boolean;
   };
@@ -127,6 +138,12 @@ export function loadConfig(configPath: string): VerifierConfig {
 
   if (raw.trustList.mode === "mock" && !raw.trustList.mock) {
     throw new ConfigError(`Config ${path}: trustList.mode is "mock" but trustList.mock is missing`);
+  }
+  if (raw.trustList.mode === "etsi") {
+    if (!raw.trustList.etsi) throw new ConfigError(`Config ${path}: trustList.mode is "etsi" but trustList.etsi is missing`);
+    raw.trustList.etsi.minSequence ??= 0;
+    raw.trustList.etsi.refreshSeconds ??= 3600;
+    raw.trustList.etsi.compareJson ??= false;
   }
 
   // Contexts: base + one per credential type. Same URL twice must be the same file.

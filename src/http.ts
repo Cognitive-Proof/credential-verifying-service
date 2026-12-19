@@ -7,7 +7,7 @@ export function createApp(verifier: CredentialVerifier): Express {
   app.use(express.json({ limit: "256kb" }));
 
   app.get("/health", (_req, res) => {
-    res.json({ status: "ok", credentialTypes: verifier.config.credentialTypes.length, trustList: verifier.trustList.description });
+    res.json({ status: "ok", credentialTypes: verifier.config.credentialTypes.length, trustList: { description: verifier.trustList.description, ...verifier.trustList.status() } });
   });
 
   app.get("/credential-types", (_req, res) => {

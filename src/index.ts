@@ -2,4 +2,5 @@ export { loadConfig, ConfigError, type VerifierConfig, type CredentialTypeConfig
 export { CredentialVerifier, type VerifyInput, type VerifyOptions, type VerifierDeps } from "./pipeline.js";
 export { createApp } from "./http.js";
 export { renderText, type VerificationReport, type StageResult, type StageName, type StageStatus } from "./report.js";
-export { MockTrustListProvider, type TrustListProvider, type TrustAnchor } from "./trustlist/provider.js";
+export { MockTrustListProvider, TrustListError, type TrustListProvider, type TrustAnchor, type TrustListStatus } from "./trustlist/provider.js";
+export { EtsiTrustListProvider, anchorsFromLote } from "./trustlist/etsi.js";

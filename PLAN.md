@@ -259,7 +259,7 @@ tests/
 
 ## 6. Milestones
 
-**Status (19 Dec 2026):** milestones 1–6 are done (41 tests). Milestone 7 is still open. The real
+**Status (19 Dec 2026):** milestones 1–6 are done, plus the ETSI trust-list provider from milestone 7 (58 tests). The rest of milestone 7 is still open. The real
 config is `config/verifier.yaml` and supersedes the sketch in section 2 (it adds `typeIri`, `shape.shapeIri` and
 trust-list-c2pa style mock entries, and drops `trqp.mode`).
 
@@ -276,7 +276,7 @@ trust-list-c2pa style mock entries, and drops `trqp.mode`).
    `@peculiar/x509`.
 6. **Report, HTTP and CLI.** Run all stages, track skips, text + JSON output, `POST /verify`.
    End-to-end tests with one fixture per failure.
-7. **Later (v2):** ETSI trust-list provider against `trust-list-c2pa`; Data Integrity proofs;
+7. **Later (v2):** ~~ETSI trust-list provider against `trust-list-c2pa`~~ (done: `src/trustlist/etsi.ts`); Data Integrity proofs;
    `credentialStatus`; TRQP
    response caching once TRQP defines it; a signed "trusted registry list" in place of the static
    `trqp.registries`.

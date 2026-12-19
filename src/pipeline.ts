@@ -63,8 +63,8 @@ export class CredentialVerifier {
     readonly config: VerifierConfig,
     deps: VerifierDeps = {},
   ) {
-    this.trustList = deps.trustList ?? createTrustListProvider(config);
     this.fetch = deps.fetch ?? (globalThis.fetch as unknown as FetchLike);
+    this.trustList = deps.trustList ?? createTrustListProvider(config, this.fetch);
     this.httpPost = deps.httpPost ?? defaultHttpPost;
   }
 

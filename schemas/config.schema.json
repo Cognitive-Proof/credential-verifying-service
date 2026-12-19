@@ -53,7 +53,23 @@
       "additionalProperties": false,
       "required": ["mode"],
       "properties": {
-        "mode": { "enum": ["mock"], "description": "Only the mock provider exists in this version; 'etsi' (trust-list-c2pa JWS) is planned." },
+        "mode": { "enum": ["mock", "etsi"], "description": "mock: local trust-list-c2pa style entries. etsi: the signed ETSI TS 119 602 JWS lists trust-list-c2pa publishes." },
+        "etsi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "list", "schemeName", "pinnedSigner"],
+          "properties": {
+            "source": { "type": "string", "description": "Base URL (e.g. https://storage.googleapis.com/trust-list-c2pa-dev-lists/v1/latest) or a local directory." },
+            "list": { "type": "string", "description": "List basename, e.g. CAWG-IDENTITY-TRUST-LIST." },
+            "schemeName": { "type": "string", "description": "Expected SchemeName (lang en)." },
+            "pinnedSigner": { "type": "string", "description": "PEM of the list-signing certificate to pin (take it from the trust-list-c2pa repo, not the bucket)." },
+            "pinnedSignerSha256": { "type": "string", "pattern": "^([0-9A-Fa-f]{2}:?){32}$", "description": "Optional fingerprint the pinned certificate must have." },
+            "minSequence": { "type": "integer", "minimum": 0, "default": 0 },
+            "stateFile": { "type": "string", "description": "Optional file persisting the highest accepted sequence number (rollback protection across restarts)." },
+            "refreshSeconds": { "type": "integer", "minimum": 1, "default": 3600 },
+            "compareJson": { "type": "boolean", "default": false, "description": "Also fetch <list>.json and require it to equal the signed payload." }
+          }
+        },
         "mock": {
           "type": "object",
           "additionalProperties": false,
