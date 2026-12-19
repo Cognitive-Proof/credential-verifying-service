@@ -1,0 +1,41 @@
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex:  <https://org.example/vocab/> .
+@prefix vc:  <https://www.w3.org/2018/credentials#> .
+
+# Root shape for ProfessionalLicence v1. The verifier applies it to the credential
+# root node itself (sh:targetNode is injected at validation time), so a credential
+# that the shape does not reach can never "conform" by accident.
+ex:ProfessionalLicenceShape
+    a sh:NodeShape ;
+    sh:targetClass ex:ProfessionalLicence ;
+    sh:property [
+        sh:path vc:credentialSubject ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:node ex:ProfessionalLicenceSubjectShape ;
+    ] .
+
+ex:ProfessionalLicenceSubjectShape
+    a sh:NodeShape ;
+    sh:property [
+        sh:path ex:licenceClass ;
+        sh:name "licenceClass" ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:in ( "Professional" "Associate" "Student" ) ;
+    ] ;
+    sh:property [
+        sh:path ex:licenceNumber ;
+        sh:name "licenceNumber" ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[A-Z]{2}-[0-9]{6}$" ;
+    ] ;
+    sh:property [
+        sh:path ex:holderName ;
+        sh:name "holderName" ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+    ] .

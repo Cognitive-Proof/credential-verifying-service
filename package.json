@@ -1,0 +1,50 @@
+{
+  "name": "credential-verifying-service",
+  "version": "0.1.0",
+  "description": "Verifies W3C Verifiable Credentials in the CAWG trust system: proof, TRQP authorization, SHACL conformance, trust list",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "verify-credential": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "test": "vitest run",
+    "serve": "tsx src/server.ts",
+    "verify": "tsx src/cli.ts",
+    "fixtures": "tsx scripts/make_fixtures.ts",
+    "dev:trqp": "tsx scripts/dev_trqp.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@peculiar/x509": "^1.14.3",
+    "@zazuko/env": "^3.0.6",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "commander": "^12.1.0",
+    "express": "^4.22.3",
+    "jose": "^6.3.1",
+    "jsonld": "^9.0.0",
+    "n3": "^1.26.0",
+    "rdf-validate-shacl": "^0.7.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@cognitiveproof/cawg-trqp": "^0.17.1",
+    "@cognitiveproof/cawg-trqp-plugin-admin": "^0.1.1",
+    "@types/express": "^4.17.25",
+    "@types/jsonld": "^1.5.15",
+    "@types/n3": "^1.26.6",
+    "@types/node": "^22.20.8",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,8 @@
+# Same format as trust-list-c2pa entries/<list>/*.yaml. Throwaway test CA.
+name: Example CAWG Root (TEST)
+info_uri: https://org.example/trust
+services:
+  - cert: certs/example-root.pem
+    status_history:
+      - status: trusted
+        since: 2025-01-01T00:00:00Z

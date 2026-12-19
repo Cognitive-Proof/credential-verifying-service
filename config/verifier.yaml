@@ -1,0 +1,53 @@
+# credential-verifying-service configuration.
+# Paths are relative to this file. Schema: schemas/config.schema.json (checked at startup).
+# Only credential types listed under credentialTypes are accepted.
+
+trqp:
+  # Which TRQP registry answers for which governing authority. Stands in for the
+  # "trusted registry list" (framework section 6) until that list format exists.
+  registries:
+    - authority: did:web:org.example
+      endpoint: http://localhost:5050      # npm run dev:trqp  (5000 is taken by AirPlay on macOS)
+      timeoutMs: 3000
+
+trustList:
+  mode: mock                               # only "mock" in this version
+  mock:
+    entries: trust/entries                 # trust-list-c2pa style entry YAML files
+    baseDir: trust                         # entries' `cert:` paths are relative to this
+  requiredEku:
+    - 1.3.6.1.5.5.7.3.36                   # documentSigning (CAWG cert enrollment profile)
+  checkAtVerificationTime: true            # certificates must also be valid now, not only at issuance
+
+proof:
+  acceptedAlgs: [EdDSA, ES256, ES384]
+  didMethods: [web, key]
+  clockSkewSeconds: 300
+  # Static DID documents, used instead of fetching https://<host>/.well-known/did.json.
+  # Remove an entry to resolve that DID over the network.
+  didDocuments:
+    did:web:member.example: dids/member.example.json
+
+# Base JSON-LD contexts every credential may use. Contexts are never fetched at runtime.
+contexts:
+  - url: https://www.w3.org/ns/credentials/v2
+    file: contexts/credentials-v2.jsonld
+    sha256: 59955ced6697d61e03f2b2556febe5308ab16842846f5b586d7f1f7adec92734
+
+credentialTypes:
+  - id: https://org.example/credentials/ProfessionalLicence/v1
+    name: Professional Licence
+    authority: did:web:org.example
+    vcType: ProfessionalLicence                       # term in the credential's `type`
+    typeIri: https://org.example/vocab/ProfessionalLicence
+    context:
+      url: https://org.example/contexts/ProfessionalLicence/v1.jsonld
+      file: contexts/ProfessionalLicence-v1.jsonld
+      sha256: 97aec322f8aa5265902dab5580688ebed42de0487e1297b974c2681324fc1b23
+    shape:
+      file: shapes/ProfessionalLicence-v1.ttl
+      sha256: b8edc1931d51e6f374f6a9bc815f41f05150b6202494b50258a5025183a40b4b
+      shapeIri: https://org.example/vocab/ProfessionalLicenceShape   # root sh:NodeShape
+    trqp:
+      action: issue
+      resource: https://org.example/credentials/ProfessionalLicence/v1

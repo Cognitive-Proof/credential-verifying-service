@@ -1,0 +1,22 @@
+[
+  {
+    "id": "g-member-1",
+    "entity_id": "did:web:member.example",
+    "authority_id": "did:web:org.example",
+    "action": "issue",
+    "resource": "https://org.example/credentials/ProfessionalLicence/v1",
+    "context": {},
+    "authorized": true,
+    "expires": null,
+    "policy_epoch": "epoch-1",
+    "evidence": [
+      "example-grant"
+    ],
+    "reason": null,
+    "granted_at": "2026-01-01T00:00:00Z",
+    "granted_by": "admin",
+    "revoked_at": "2026-07-01T00:00:00Z",
+    "revoked_by": "admin",
+    "request_id": null
+  }
+]

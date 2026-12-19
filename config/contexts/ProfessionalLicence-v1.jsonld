@@ -1,0 +1,9 @@
+{
+  "@context": {
+    "@protected": true,
+    "ProfessionalLicence": "https://org.example/vocab/ProfessionalLicence",
+    "licenceClass": "https://org.example/vocab/licenceClass",
+    "licenceNumber": "https://org.example/vocab/licenceNumber",
+    "holderName": "https://org.example/vocab/holderName"
+  }
+}
