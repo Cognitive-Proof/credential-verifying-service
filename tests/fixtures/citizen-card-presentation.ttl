@@ -1,0 +1,14 @@
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix cit: <https://citizens.utopia-world.dev/vocab/> .
+@prefix vc:  <https://www.w3.org/2018/credentials#> .
+
+# Test fixture: requires what is always disclosed, and constrains the rest when it is present.
+cit:CitizenCardPresentationShape a sh:NodeShape ;
+    sh:property [ sh:path vc:issuer ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path vc:validFrom ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path vc:validUntil ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path vc:credentialSubject ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ; sh:node cit:SubjectShape ] .
+cit:SubjectShape a sh:NodeShape ;
+    sh:property [ sh:path cit:citizen_number ; sh:maxCount 1 ; sh:pattern "^UT-[0-9]{8}$" ] ;
+    sh:property [ sh:path cit:birth_date ; sh:maxCount 1 ; sh:datatype xsd:date ] .

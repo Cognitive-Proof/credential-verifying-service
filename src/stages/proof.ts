@@ -7,7 +7,8 @@ import { Ed25519Signature2018 } from "@digitalbazaar/ed25519-signature-2018";
 import { Ed25519Signature2020 } from "@digitalbazaar/ed25519-signature-2020";
 import type { VerifierConfig } from "../config.js";
 import { StageFailure } from "../report.js";
-import { resolveDid, selectAssertionMethod, type DidDocument, type FetchLike } from "./did.js";
+import { assertPlainJsonLd, isDataIntegrity, verifyDataIntegrity } from "./dataintegrity.js";
+import { resolveDid, selectVerificationMethod, type DidDocument, type FetchLike } from "./did.js";
 import type { ParsedCredential } from "./identify.js";
 
 export interface ProofOutcome {
@@ -38,7 +39,7 @@ export async function resolveSigningKey(
     staticDocs: config.proof.didDocuments,
     fetch: fetchImpl,
   });
-  const vm = selectAssertionMethod(document, parsed.issuer, parsed.header.kid);
+  const vm = selectVerificationMethod(document, parsed.issuer, parsed.header.kid, "assertionMethod");
   const thumbprint = await calculateJwkThumbprint(vm.jwk as any, "sha256").catch((e: Error) => {
     throw new StageFailure("UNSUPPORTED_KEY", `Cannot use the key ${vm.id}: ${e.message}.`, { kid: vm.id });
   });
@@ -128,6 +129,7 @@ export async function verifyLdProof(
   config: VerifierConfig,
   parsed: ParsedCredential,
   key: Omit<ProofOutcome, "alg">,
+  now: Date,
 ): Promise<ProofOutcome> {
   const proof = parsed.proof!;
   if (!config.proof.acceptedProofTypes.includes(proof.type)) {
@@ -136,13 +138,26 @@ export async function verifyLdProof(
       accepted: config.proof.acceptedProofTypes,
     });
   }
-  const suite = LD_SUITES[proof.type];
-  if (!suite) throw new StageFailure("ALG_NOT_ACCEPTED", `Proof type ${proof.type} is not supported.`, { proofType: proof.type });
   if (proof.proofPurpose !== "assertionMethod") {
     throw new StageFailure("KEY_NOT_AUTHORIZED_FOR_ASSERTION", `The proof's purpose is ${JSON.stringify(proof.proofPurpose)}, not assertionMethod.`, {
       proofPurpose: proof.proofPurpose,
     });
   }
+  if (isDataIntegrity(proof)) {
+    const alg = await verifyDataIntegrity(config, {
+      document: parsed.credential,
+      proof,
+      controller: parsed.issuer!,
+      key: { id: key.verificationMethod, jwk: key.jwk },
+      acceptedCryptosuites: config.proof.acceptedCryptosuites,
+      purpose: "assertionMethod",
+      now,
+    });
+    return { ...key, alg };
+  }
+  assertPlainJsonLd(parsed.credential);
+  const suite = LD_SUITES[proof.type];
+  if (!suite) throw new StageFailure("ALG_NOT_ACCEPTED", `Proof type ${proof.type} is not supported.`, { proofType: proof.type });
   const result = await jsigs.verify(parsed.credential, {
     suite: suite(),
     purpose: new jsigs.purposes.AssertionProofPurpose(),

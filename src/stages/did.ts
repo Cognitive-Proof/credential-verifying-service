@@ -1,14 +1,17 @@
 /**
- * Minimal DID resolution for did:web and did:key (Ed25519), plus verification-method
+ * Minimal DID resolution for did:web and did:key (Ed25519, P-256), plus verification-method
  * selection. Static DID documents from the config take precedence over the network.
  */
+import { ECDH } from "node:crypto";
 import type { JWK } from "jose";
 import { StageFailure } from "../report.js";
 
-export type FetchLike = (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string> }) => Promise<{
+export type FetchLike = (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string>; redirect?: "error" }) => Promise<{
   ok: boolean;
   status: number;
   text(): Promise<string>;
+  /** Needed for status lists, which are read with a size limit. */
+  body?: ReadableStream<Uint8Array> | null;
 }>;
 
 export type DidDocument = Record<string, any>;
@@ -34,14 +37,23 @@ function base58btcDecode(s: string): Uint8Array {
   return Uint8Array.from(bytes);
 }
 
-/** Multikey (publicKeyMultibase) -> JWK. Supports Ed25519 (0xed01). */
+/** Multikey (publicKeyMultibase) -> JWK. Supports Ed25519 (multicodec bytes ed01) and P-256 (8024, a compressed point). */
 export function multikeyToJwk(multibase: string): JWK {
   if (!multibase.startsWith("z")) throw new Error("only base58btc ('z') multibase keys are supported");
   const bytes = base58btcDecode(multibase.slice(1));
   if (bytes[0] === 0xed && bytes[1] === 0x01 && bytes.length === 34) {
     return { kty: "OKP", crv: "Ed25519", x: Buffer.from(bytes.slice(2)).toString("base64url") };
   }
-  throw new Error(`unsupported multicodec key prefix 0x${Buffer.from(bytes.slice(0, 2)).toString("hex")} (only Ed25519 is supported)`);
+  if (bytes[0] === 0x80 && bytes[1] === 0x24 && bytes.length === 35) {
+    let point: Buffer;
+    try {
+      point = ECDH.convertKey(bytes.slice(2), "prime256v1", undefined, undefined, "uncompressed") as Buffer;
+    } catch {
+      throw new Error("the P-256 key is not a point on the curve");
+    }
+    return { kty: "EC", crv: "P-256", x: point.subarray(1, 33).toString("base64url"), y: point.subarray(33, 65).toString("base64url") };
+  }
+  throw new Error(`unsupported multicodec key prefix 0x${Buffer.from(bytes.slice(0, 2)).toString("hex")} (only Ed25519 and P-256 are supported)`);
 }
 
 /** did:web:example.com:path -> https://example.com/path/did.json */
@@ -160,11 +172,16 @@ export interface SelectedMethod {
 
 /**
  * Picks the verification method named by `kid` (absolute DID URL or "#fragment"). It must be
- * listed under assertionMethod. With no kid, a document with exactly one assertion method is used.
+ * listed under the given relationship. With no kid, a document with exactly one such method is used.
  */
-export function selectAssertionMethod(document: DidDocument, did: string, kid: unknown): SelectedMethod {
+export function selectVerificationMethod(
+  document: DidDocument,
+  did: string,
+  kid: unknown,
+  relationship: "assertionMethod" | "authentication",
+): SelectedMethod {
   const methods: any[] = Array.isArray(document.verificationMethod) ? document.verificationMethod : [];
-  const assertion: any[] = Array.isArray(document.assertionMethod) ? document.assertionMethod : [];
+  const assertion: any[] = Array.isArray(document[relationship]) ? document[relationship] : [];
   const assertionIds = assertion.map((a) => absId(typeof a === "string" ? a : a?.id ?? "", did));
 
   let wanted: string;
@@ -172,7 +189,7 @@ export function selectAssertionMethod(document: DidDocument, did: string, kid: u
     wanted = absId(kid, did);
     const kidDid = wanted.split("#")[0];
     if (kidDid !== did) {
-      throw new StageFailure("KID_NOT_ISSUER", `The signing key (kid ${wanted}) does not belong to the issuer ${did}.`, { kid: wanted, issuer: did });
+      throw new StageFailure("KID_NOT_ISSUER", `The signing key (kid ${wanted}) does not belong to ${did}.`, { kid: wanted, issuer: did });
     }
   } else if (assertionIds.length === 1) {
     wanted = assertionIds[0];
@@ -194,8 +211,8 @@ export function selectAssertionMethod(document: DidDocument, did: string, kid: u
   }
   if (!assertionIds.includes(wanted)) {
     throw new StageFailure(
-      "KEY_NOT_AUTHORIZED_FOR_ASSERTION",
-      `Key ${wanted} exists in the DID document but is not listed under assertionMethod, so it may not sign credentials.`,
+      relationship === "assertionMethod" ? "KEY_NOT_AUTHORIZED_FOR_ASSERTION" : "KEY_NOT_AUTHORIZED_FOR_AUTHENTICATION",
+      `Key ${wanted} exists in the DID document but is not listed under ${relationship}, so it may not sign ${relationship === "assertionMethod" ? "credentials" : "presentations"}.`,
       { kid: wanted, assertionMethods: assertionIds },
     );
   }

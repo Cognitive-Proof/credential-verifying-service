@@ -286,11 +286,11 @@ describe("validity", () => {
     expect(r.stages.validity.code).toBe("CREDENTIAL_EXPIRED");
   });
 
-  test("credentialStatus is noted as not checked", async () => {
+  test("a status list off the issuer's host is refused", async () => {
     const r = await verify(
       await env.sign(professionalLicence(ISSUER, { credentialStatus: { type: "BitstringStatusListEntry", statusListCredential: "https://x", statusListIndex: "1", statusPurpose: "revocation" } })),
     );
-    expect(r.stages.validity.warnings?.[0]).toMatch(/not checked/);
+    expect(r.stages.status).toMatchObject({ status: "fail", code: "STATUS_URL_NOT_ALLOWED" });
   });
 });
 

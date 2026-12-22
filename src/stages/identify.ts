@@ -6,6 +6,8 @@
 import type { CredentialTypeConfig, VerifierConfig } from "../config.js";
 import { StageFailure } from "../report.js";
 
+export const VC2_CONTEXT = "https://www.w3.org/ns/credentials/v2";
+
 export interface ParsedCredential {
   /** vc-jwt: a compact JWS; ldp: a JSON-LD credential with an embedded proof (Data Integrity / Linked Data proof). */
   format: "vc-jwt" | "ldp";
@@ -134,6 +136,17 @@ export function identifyType(config: VerifierConfig, parsed: ParsedCredential): 
       "The credential matches more than one configured credential type.",
       { matches: matches.map((t) => t.id) },
     );
+  }
+  // A Data Integrity credential uses exactly the VC 2.0 context and its type's: any other context, even a pinned one,
+  // could give a term another meaning than the one the rest of this service reads into it.
+  if (parsed.proof?.type === "DataIntegrityProof") {
+    const expected = [VC2_CONTEXT, matches[0].context.url];
+    if (JSON.stringify(cred["@context"]) !== JSON.stringify(expected)) {
+      throw new StageFailure("CONTEXT_MISMATCH", `A ${matches[0].vcType} must have exactly the contexts ${expected.join(" and ")}, in that order.`, {
+        credentialContexts: cred["@context"],
+        expected,
+      });
+    }
   }
   return matches[0];
 }

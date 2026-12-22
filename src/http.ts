@@ -1,6 +1,7 @@
-/** Express app: POST /verify, GET /credential-types, GET /health. */
+/** Express app: POST /verify, POST /verify-presentation, GET /credential-types, GET /health. */
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import type { CredentialVerifier } from "./pipeline.js";
+import { verifyPresentation } from "./presentation.js";
 
 export function createApp(verifier: CredentialVerifier): Express {
   const app = express();
@@ -45,6 +46,26 @@ export function createApp(verifier: CredentialVerifier): Express {
       const report = await verifier.verify({ ...input, issuanceTime: body.issuanceTime }, { failFast: req.query.failFast === "true" });
       // A failed verification is a successful request: always 200 with the report.
       res.status(200).json(report);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  app.post("/verify-presentation", async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { presentation, challenge, domain, expectedTypes } = req.body ?? {};
+      const text = (v: unknown): v is string => typeof v === "string" && v !== "";
+      if (
+        !presentation || typeof presentation !== "object" || Array.isArray(presentation) ||
+        !text(challenge) || !text(domain) || !Array.isArray(expectedTypes) || !expectedTypes.every(text)
+      ) {
+        res.status(400).json({
+          title: "Bad Request",
+          detail: 'Body must be JSON: { "presentation": { <VerifiablePresentation> }, "challenge": "…", "domain": "…", "expectedTypes": ["<credential type id>"] }',
+        });
+        return;
+      }
+      res.status(200).json(await verifyPresentation(verifier, { presentation, challenge, domain, expectedTypes }));
     } catch (e) {
       next(e);
     }

@@ -9,6 +9,7 @@ import {
   StageFailure,
   pass,
   skipped,
+  toResult,
   type StageName,
   type StageResult,
   type VerificationReport,
@@ -19,6 +20,7 @@ import type { FetchLike } from "./stages/did.js";
 import { identifyType, parseCredentialJwt, parseCredentialLd, type ParsedCredential } from "./stages/identify.js";
 import { resolveSigningKey, verifyLdProof, verifySignature, type ProofOutcome } from "./stages/proof.js";
 import { calculateJwkThumbprint } from "jose";
+import { checkStatus } from "./stages/status.js";
 import { checkTrustList } from "./stages/trustlist.js";
 import { createTrustListProvider, type TrustListProvider } from "./trustlist/provider.js";
 
@@ -40,15 +42,6 @@ export interface VerifierDeps {
   fetch?: FetchLike;
   httpPost?: HttpPost;
   trustList?: TrustListProvider;
-}
-
-function toResult(e: unknown): StageResult {
-  if (e instanceof StageFailure) {
-    const r: StageResult = { status: e.status, code: e.code, message: e.message };
-    if (Object.keys(e.detail).length) r.detail = e.detail;
-    return r;
-  }
-  return { status: "fail", code: "INTERNAL_ERROR", message: `Unexpected error: ${(e as Error)?.message ?? String(e)}` };
 }
 
 function parseTime(v: unknown): Date | null {
@@ -134,7 +127,7 @@ export class CredentialVerifier {
     await run("proof", async () => {
       if (!p) return skipped(["identify"], "the credential could not be parsed.");
       key = await resolveSigningKey(this.config, p, this.fetch);
-      const proof = p.format === "ldp" ? await verifyLdProof(this.config, p, key) : await verifySignature(this.config, p, key);
+      const proof = p.format === "ldp" ? await verifyLdProof(this.config, p, key, now) : await verifySignature(this.config, p, key);
       return pass(`Signed by ${proof.verificationMethod} (${proof.alg}).`, {
         verificationMethod: proof.verificationMethod,
         alg: proof.alg,
@@ -183,7 +176,7 @@ export class CredentialVerifier {
       return pass(`Signer certificate chains to "${out.anchor}".`, { anchor: out.anchorSubject, chain: out.chain, checks: out.checks });
     });
 
-    // Stage 5: validity period (+ status note).
+    // Stage 5: validity period.
     await run("validity", async () => {
       if (!p) return skipped(["identify"], "the credential could not be parsed.");
       const skew = this.config.proof.clockSkewSeconds * 1000;
@@ -204,8 +197,17 @@ export class CredentialVerifier {
       if (typeof p.payload.exp === "number" && p.payload.exp * 1000 < now.getTime() - skew) {
         throw new StageFailure("CREDENTIAL_EXPIRED", `The JWT expired at ${new Date(p.payload.exp * 1000).toISOString()}.`, { exp: p.payload.exp });
       }
-      const warnings = cred.credentialStatus ? ["credentialStatus is present but status lists are not checked in this version."] : [];
-      return pass(undefined, { validFrom: from?.toISOString() ?? null, validUntil: until?.toISOString() ?? null }, warnings);
+      return pass(undefined, { validFrom: from?.toISOString() ?? null, validUntil: until?.toISOString() ?? null });
+    });
+
+    // Stage 6: status list. Needs a good proof: until then the list's URL is just something the sender wrote.
+    await run("status", async () => {
+      if (!p || !t) return skipped(["identify"], "the credential type is unknown.");
+      const k = key as Omit<ProofOutcome, "alg"> | null;
+      if (!k || stages.proof.status !== "pass") return skipped(["proof"], "the credentialStatus is not proven to be the issuer's.");
+      const out = await checkStatus(this.config, t, p, k.didDocument, this.fetch, now);
+      const message = out.checked.length ? "Not revoked." : p.credential.credentialStatus ? "No revocation entry." : "The credential has no credentialStatus.";
+      return pass(message, { checked: out.checked }, out.warnings);
     });
 
     const errors = STAGE_ORDER.filter((n) => stages[n].status === "fail" || stages[n].status === "indeterminate").map((n) => ({

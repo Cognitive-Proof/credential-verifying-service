@@ -236,12 +236,28 @@
           "items": {
             "enum": [
               "Ed25519Signature2018",
-              "Ed25519Signature2020"
+              "Ed25519Signature2020",
+              "DataIntegrityProof"
             ]
           },
           "default": [
             "Ed25519Signature2018",
-            "Ed25519Signature2020"
+            "Ed25519Signature2020",
+            "DataIntegrityProof"
+          ]
+        },
+        "acceptedCryptosuites": {
+          "type": "array",
+          "description": "Cryptosuites accepted on credentials whose proof type is DataIntegrityProof.",
+          "items": {
+            "enum": [
+              "ecdsa-sd-2023",
+              "eddsa-rdfc-2022",
+              "ecdsa-rdfc-2019"
+            ]
+          },
+          "default": [
+            "ecdsa-sd-2023"
           ]
         }
       }
@@ -331,7 +347,35 @@
                 "type": "string"
               }
             }
+          },
+          "requireStatus": {
+            "type": "boolean",
+            "default": false,
+            "description": "Refuse a credential that shows no revocation status. Set it for selectively disclosed types."
           }
+        }
+      }
+    },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Limits for fetching Bitstring Status Lists.",
+      "properties": {
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5000
+        },
+        "maxResponseBytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "default": 1048576
+        },
+        "maxListBytes": {
+          "type": "integer",
+          "minimum": 16384,
+          "default": 2097152,
+          "description": "Largest list after decompression."
         }
       }
     }

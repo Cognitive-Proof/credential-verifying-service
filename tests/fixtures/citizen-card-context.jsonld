@@ -1,0 +1,11 @@
+{
+  "@context": {
+    "@protected": true,
+    "CitizenCardCredential": "https://citizens.utopia-world.dev/vocab/CitizenCardCredential",
+    "citizen_number": "https://citizens.utopia-world.dev/vocab/citizen_number",
+    "given_name": "https://citizens.utopia-world.dev/vocab/given_name",
+    "family_name": "https://citizens.utopia-world.dev/vocab/family_name",
+    "birth_date": { "@id": "https://citizens.utopia-world.dev/vocab/birth_date", "@type": "http://www.w3.org/2001/XMLSchema#date" },
+    "portrait": "https://citizens.utopia-world.dev/vocab/portrait"
+  }
+}

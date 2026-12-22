@@ -1,8 +1,8 @@
 /** Result types shared by every stage, and the text renderer used by the CLI. */
 
-export type StageName = "identify" | "proof" | "authorization" | "conformance" | "trustList" | "validity";
+export type StageName = "identify" | "proof" | "authorization" | "conformance" | "trustList" | "validity" | "status";
 
-export const STAGE_ORDER: StageName[] = ["identify", "proof", "authorization", "conformance", "trustList", "validity"];
+export const STAGE_ORDER: StageName[] = ["identify", "proof", "authorization", "conformance", "trustList", "validity", "status"];
 
 export const STAGE_TITLES: Record<StageName, string> = {
   identify: "Identify credential type",
@@ -11,6 +11,7 @@ export const STAGE_TITLES: Record<StageName, string> = {
   conformance: "Data conformance (SHACL)",
   trustList: "Signer certificate / trust list",
   validity: "Validity period",
+  status: "Revocation status",
 };
 
 export type StageStatus = "pass" | "fail" | "indeterminate" | "skipped";
@@ -49,6 +50,16 @@ export class StageFailure extends Error {
   ) {
     super(message);
   }
+}
+
+/** Turns anything a stage threw into its result. */
+export function toResult(e: unknown): StageResult {
+  if (e instanceof StageFailure) {
+    const r: StageResult = { status: e.status, code: e.code, message: e.message };
+    if (Object.keys(e.detail).length) r.detail = e.detail;
+    return r;
+  }
+  return { status: "fail", code: "INTERNAL_ERROR", message: `Unexpected error: ${(e as Error)?.message ?? String(e)}` };
 }
 
 export function pass(message?: string, detail?: Record<string, unknown>, warnings?: string[]): StageResult {

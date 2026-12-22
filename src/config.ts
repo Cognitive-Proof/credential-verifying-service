@@ -33,6 +33,8 @@ export interface CredentialTypeConfig {
   context: { url: string; file: string; sha256: string };
   shape: { file: string; sha256: string; shapeIri: string };
   trqp: { action: string; resource: string };
+  /** The credential must carry a BitstringStatusListEntry for revocation. */
+  requireStatus: boolean;
   /** Parsed shapes graph (loaded once at startup). */
   shapes: Store;
 }
@@ -61,12 +63,16 @@ export interface VerifierConfig {
   proof: {
     /** Embedded (Linked Data) proof types accepted on JSON-LD credentials. */
     acceptedProofTypes: string[];
+    /** Cryptosuites accepted when a credential's proof type is DataIntegrityProof. */
+    acceptedCryptosuites: string[];
     acceptedAlgs: string[];
     didMethods: Array<"web" | "key">;
     clockSkewSeconds: number;
     /** DID -> parsed DID document, from proof.didDocuments. */
     didDocuments: Record<string, Record<string, unknown>>;
   };
+  /** Fetching Bitstring Status Lists. */
+  status: { timeoutMs: number; maxResponseBytes: number; maxListBytes: number };
   /** URL -> parsed JSON-LD context document: the only contexts the JSON-LD loader will return. */
   contexts: Map<string, unknown>;
   credentialTypes: CredentialTypeConfig[];
@@ -132,9 +138,11 @@ export function loadConfig(configPath: string): VerifierConfig {
   }
   raw.proof ??= {};
   raw.proof.acceptedAlgs ??= ["EdDSA", "ES256", "ES384"];
-  raw.proof.acceptedProofTypes ??= ["Ed25519Signature2018", "Ed25519Signature2020"];
+  raw.proof.acceptedProofTypes ??= ["Ed25519Signature2018", "Ed25519Signature2020", "DataIntegrityProof"];
+  raw.proof.acceptedCryptosuites ??= ["ecdsa-sd-2023"];
   raw.proof.didMethods ??= ["web", "key"];
   raw.proof.clockSkewSeconds ??= 300;
+  raw.status = { timeoutMs: 5000, maxResponseBytes: 1024 * 1024, maxListBytes: 2 * 1024 * 1024, ...raw.status };
   raw.trustList.requiredEku ??= ["1.3.6.1.5.5.7.3.36"];
   raw.trustList.checkAtVerificationTime ??= true;
   for (const r of raw.trqp.registries) r.timeoutMs ??= 3000;
@@ -183,7 +191,7 @@ export function loadConfig(configPath: string): VerifierConfig {
     if (!isNodeShape) {
       throw new ConfigError(`${what}.shape: ${t.shape.shapeIri} is not declared as a sh:NodeShape in ${t.shape.file}`);
     }
-    return { ...t, shapes };
+    return { ...t, requireStatus: t.requireStatus ?? false, shapes };
   });
 
   const didDocuments: Record<string, Record<string, unknown>> = {};
@@ -203,6 +211,7 @@ export function loadConfig(configPath: string): VerifierConfig {
     trqp: { registries },
     trustList: raw.trustList,
     proof: { ...raw.proof, didDocuments },
+    status: raw.status,
     contexts,
     credentialTypes,
   };
