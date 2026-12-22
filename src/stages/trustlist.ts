@@ -147,7 +147,7 @@ export async function checkTrustList(
   if (x5c === undefined) {
     throw new StageFailure(
       "SIGNER_CERT_MISSING",
-      "The credential's JWS header has no x5c, so the signer's certificate (and therefore its place on the trust list) cannot be checked.",
+      "Neither the credential's JWS header nor the issuer's DID document (for the signing key) has an x5c, so the signer's certificate (and therefore its place on the trust list) cannot be checked.",
       { headerFields: Object.keys(header) },
     );
   }

@@ -4,25 +4,53 @@
   "title": "credential-verifying-service configuration",
   "type": "object",
   "additionalProperties": false,
-  "required": ["trqp", "trustList", "proof", "contexts", "credentialTypes"],
+  "required": [
+    "trqp",
+    "trustList",
+    "proof",
+    "contexts",
+    "credentialTypes"
+  ],
   "$defs": {
     "pinnedFile": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["file", "sha256"],
+      "required": [
+        "file",
+        "sha256"
+      ],
       "properties": {
-        "file": { "type": "string", "minLength": 1 },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
       }
     },
     "pinnedContext": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["url", "file", "sha256"],
+      "required": [
+        "url",
+        "file",
+        "sha256"
+      ],
       "properties": {
-        "url": { "type": "string", "format": "uri" },
-        "file": { "type": "string", "minLength": 1 },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
       }
     }
   },
@@ -30,7 +58,9 @@
     "trqp": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["registries"],
+      "required": [
+        "registries"
+      ],
       "properties": {
         "registries": {
           "type": "array",
@@ -38,11 +68,24 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["authority", "endpoint"],
+            "required": [
+              "authority",
+              "endpoint"
+            ],
             "properties": {
-              "authority": { "type": "string", "minLength": 1 },
-              "endpoint": { "type": "string", "format": "uri" },
-              "timeoutMs": { "type": "integer", "minimum": 1, "default": 3000 }
+              "authority": {
+                "type": "string",
+                "minLength": 1
+              },
+              "endpoint": {
+                "type": "string",
+                "format": "uri"
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 3000
+              }
             }
           }
         }
@@ -51,56 +94,164 @@
     "trustList": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mode"],
+      "required": [
+        "mode"
+      ],
       "properties": {
-        "mode": { "enum": ["mock", "etsi"], "description": "mock: local trust-list-c2pa style entries. etsi: the signed ETSI TS 119 602 JWS lists trust-list-c2pa publishes." },
+        "mode": {
+          "enum": [
+            "mock",
+            "etsi"
+          ],
+          "description": "mock: local trust-list-c2pa style entries. etsi: the signed ETSI TS 119 602 JWS lists trust-list-c2pa publishes."
+        },
         "etsi": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["source", "list", "schemeName", "pinnedSigner"],
+          "required": [
+            "source",
+            "list",
+            "schemeName",
+            "pinnedSigner"
+          ],
           "properties": {
-            "source": { "type": "string", "description": "Base URL (e.g. https://storage.googleapis.com/trust-list-c2pa-dev-lists/v1/latest) or a local directory." },
-            "list": { "type": "string", "description": "List basename, e.g. CAWG-IDENTITY-TRUST-LIST." },
-            "schemeName": { "type": "string", "description": "Expected SchemeName (lang en)." },
-            "pinnedSigner": { "type": "string", "description": "PEM of the list-signing certificate to pin (take it from the trust-list-c2pa repo, not the bucket)." },
-            "pinnedSignerSha256": { "type": "string", "pattern": "^([0-9A-Fa-f]{2}:?){32}$", "description": "Optional fingerprint the pinned certificate must have." },
-            "minSequence": { "type": "integer", "minimum": 0, "default": 0 },
-            "stateFile": { "type": "string", "description": "Optional file persisting the highest accepted sequence number (rollback protection across restarts)." },
-            "refreshSeconds": { "type": "integer", "minimum": 1, "default": 3600 },
-            "compareJson": { "type": "boolean", "default": false, "description": "Also fetch <list>.json and require it to equal the signed payload." }
+            "source": {
+              "type": "string",
+              "description": "Base URL (e.g. https://storage.googleapis.com/trust-list-c2pa-dev-lists/v1/latest) or a local directory."
+            },
+            "list": {
+              "type": "string",
+              "description": "List basename, e.g. CAWG-IDENTITY-TRUST-LIST."
+            },
+            "schemeName": {
+              "type": "string",
+              "description": "Expected SchemeName (lang en)."
+            },
+            "pinnedSigner": {
+              "type": "string",
+              "description": "PEM of the list-signing certificate to pin (take it from the trust-list-c2pa repo, not the bucket)."
+            },
+            "pinnedSignerSha256": {
+              "type": "string",
+              "pattern": "^([0-9A-Fa-f]{2}:?){32}$",
+              "description": "Optional fingerprint the pinned certificate must have."
+            },
+            "minSequence": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "stateFile": {
+              "type": "string",
+              "description": "Optional file persisting the highest accepted sequence number (rollback protection across restarts)."
+            },
+            "refreshSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3600
+            },
+            "compareJson": {
+              "type": "boolean",
+              "default": false,
+              "description": "Also fetch <list>.json and require it to equal the signed payload."
+            }
           }
         },
         "mock": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["entries", "baseDir"],
+          "required": [
+            "entries",
+            "baseDir"
+          ],
           "properties": {
-            "entries": { "type": "string", "description": "Directory of trust-list-c2pa style entry YAML files." },
-            "baseDir": { "type": "string", "description": "Directory the entries' `cert:` paths are relative to." }
+            "entries": {
+              "type": "string",
+              "description": "Directory of trust-list-c2pa style entry YAML files."
+            },
+            "baseDir": {
+              "type": "string",
+              "description": "Directory the entries' `cert:` paths are relative to."
+            }
           }
         },
-        "requiredEku": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)+$" }, "default": ["1.3.6.1.5.5.7.3.36"] },
-        "checkAtVerificationTime": { "type": "boolean", "default": true }
+        "requiredEku": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]+)+$"
+          },
+          "default": [
+            "1.3.6.1.5.5.7.3.36"
+          ]
+        },
+        "checkAtVerificationTime": {
+          "type": "boolean",
+          "default": true
+        }
       }
     },
     "proof": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "acceptedAlgs": { "type": "array", "items": { "type": "string" }, "default": ["EdDSA", "ES256", "ES384"] },
-        "didMethods": { "type": "array", "items": { "enum": ["web", "key"] }, "default": ["web", "key"] },
-        "clockSkewSeconds": { "type": "integer", "minimum": 0, "default": 300 },
+        "acceptedAlgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "EdDSA",
+            "ES256",
+            "ES384"
+          ]
+        },
+        "didMethods": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "web",
+              "key"
+            ]
+          },
+          "default": [
+            "web",
+            "key"
+          ]
+        },
+        "clockSkewSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 300
+        },
         "didDocuments": {
           "type": "object",
           "description": "Static DID documents (DID -> file), used instead of network resolution. For offline/dev use.",
-          "additionalProperties": { "type": "string" }
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "acceptedProofTypes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "Ed25519Signature2018",
+              "Ed25519Signature2020"
+            ]
+          },
+          "default": [
+            "Ed25519Signature2018",
+            "Ed25519Signature2020"
+          ]
         }
       }
     },
     "contexts": {
       "type": "array",
       "description": "Base JSON-LD contexts every credential may use (e.g. the W3C VC v2 context).",
-      "items": { "$ref": "#/$defs/pinnedContext" }
+      "items": {
+        "$ref": "#/$defs/pinnedContext"
+      }
     },
     "credentialTypes": {
       "type": "array",
@@ -108,31 +259,77 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name", "authority", "vcType", "typeIri", "context", "shape", "trqp"],
+        "required": [
+          "id",
+          "name",
+          "authority",
+          "vcType",
+          "typeIri",
+          "context",
+          "shape",
+          "trqp"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uri" },
-          "name": { "type": "string" },
-          "authority": { "type": "string" },
-          "vcType": { "type": "string", "description": "Term that must appear in the credential's `type`." },
-          "typeIri": { "type": "string", "format": "uri", "description": "The expanded IRI of vcType; the credential root must carry it." },
-          "context": { "$ref": "#/$defs/pinnedContext" },
+          "id": {
+            "type": "string",
+            "format": "uri"
+          },
+          "name": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "vcType": {
+            "type": "string",
+            "description": "Term that must appear in the credential's `type`."
+          },
+          "typeIri": {
+            "type": "string",
+            "format": "uri",
+            "description": "The expanded IRI of vcType; the credential root must carry it."
+          },
+          "context": {
+            "$ref": "#/$defs/pinnedContext"
+          },
           "shape": {
             "type": "object",
-            "required": ["file", "sha256", "shapeIri"],
+            "required": [
+              "file",
+              "sha256",
+              "shapeIri"
+            ],
             "properties": {
-              "file": { "type": "string", "minLength": 1 },
-              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-              "shapeIri": { "type": "string", "format": "uri", "description": "The root sh:NodeShape applied to the credential node." }
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "shapeIri": {
+                "type": "string",
+                "format": "uri",
+                "description": "The root sh:NodeShape applied to the credential node."
+              }
             },
             "additionalProperties": false
           },
           "trqp": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["action", "resource"],
+            "required": [
+              "action",
+              "resource"
+            ],
             "properties": {
-              "action": { "type": "string" },
-              "resource": { "type": "string" }
+              "action": {
+                "type": "string"
+              },
+              "resource": {
+                "type": "string"
+              }
             }
           }
         }

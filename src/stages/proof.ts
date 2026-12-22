@@ -2,9 +2,12 @@
  * Stage 1: verify the VC-JWT signature against the issuer's DID-published assertion key.
  */
 import { calculateJwkThumbprint, compactVerify, importJWK, type JWK } from "jose";
+import jsigs from "jsonld-signatures";
+import { Ed25519Signature2018 } from "@digitalbazaar/ed25519-signature-2018";
+import { Ed25519Signature2020 } from "@digitalbazaar/ed25519-signature-2020";
 import type { VerifierConfig } from "../config.js";
 import { StageFailure } from "../report.js";
-import { resolveDid, selectAssertionMethod, type FetchLike } from "./did.js";
+import { resolveDid, selectAssertionMethod, type DidDocument, type FetchLike } from "./did.js";
 import type { ParsedCredential } from "./identify.js";
 
 export interface ProofOutcome {
@@ -14,6 +17,8 @@ export interface ProofOutcome {
   thumbprint: string;
   alg: string;
   didDocumentSource: string;
+  /** The issuer's resolved DID document. */
+  didDocument: DidDocument;
 }
 
 /**
@@ -37,7 +42,7 @@ export async function resolveSigningKey(
   const thumbprint = await calculateJwkThumbprint(vm.jwk as any, "sha256").catch((e: Error) => {
     throw new StageFailure("UNSUPPORTED_KEY", `Cannot use the key ${vm.id}: ${e.message}.`, { kid: vm.id });
   });
-  return { verificationMethod: vm.id, jwk: vm.jwk, thumbprint, didDocumentSource: source };
+  return { verificationMethod: vm.id, jwk: vm.jwk, thumbprint, didDocumentSource: source, didDocument: document };
 }
 
 export async function verifySignature(
@@ -91,4 +96,72 @@ export async function verifySignature(
     );
   }
   return { ...key, alg };
+}
+
+const LD_SUITES: Record<string, () => unknown> = {
+  Ed25519Signature2018: () => new Ed25519Signature2018(),
+  Ed25519Signature2020: () => new Ed25519Signature2020(),
+};
+
+/**
+ * A JSON-LD document loader that never touches the network: configured (digest-pinned) contexts, and the
+ * issuer's already-resolved DID document and its verification methods.
+ */
+export function lockedLoader(config: VerifierConfig, did: string, didDocument: DidDocument) {
+  return async (url: string) => {
+    if (config.contexts.has(url)) return { contextUrl: null, documentUrl: url, document: config.contexts.get(url) };
+    const [base, fragment] = url.split("#");
+    if (base === did) {
+      if (!fragment) return { contextUrl: null, documentUrl: url, document: didDocument };
+      const vm = (didDocument.verificationMethod ?? []).find((v: any) => v?.id === url || v?.id === `#${fragment}`);
+      if (vm) return { contextUrl: null, documentUrl: url, document: { "@context": didDocument["@context"], ...vm, id: url } };
+    }
+    throw new StageFailure("CONTEXT_NOT_ALLOWED", `The proof needs ${url}, which this verifier does not have pinned.`, { url });
+  };
+}
+
+/**
+ * Verifies the embedded Linked Data proof (signature and assertionMethod purpose only; dates are the validity
+ * stage's job). The key must already be resolved from the issuer's DID document.
+ */
+export async function verifyLdProof(
+  config: VerifierConfig,
+  parsed: ParsedCredential,
+  key: Omit<ProofOutcome, "alg">,
+): Promise<ProofOutcome> {
+  const proof = parsed.proof!;
+  if (!config.proof.acceptedProofTypes.includes(proof.type)) {
+    throw new StageFailure("ALG_NOT_ACCEPTED", `Proof type ${proof.type} is not accepted by this verifier.`, {
+      proofType: proof.type,
+      accepted: config.proof.acceptedProofTypes,
+    });
+  }
+  const suite = LD_SUITES[proof.type];
+  if (!suite) throw new StageFailure("ALG_NOT_ACCEPTED", `Proof type ${proof.type} is not supported.`, { proofType: proof.type });
+  if (proof.proofPurpose !== "assertionMethod") {
+    throw new StageFailure("KEY_NOT_AUTHORIZED_FOR_ASSERTION", `The proof's purpose is ${JSON.stringify(proof.proofPurpose)}, not assertionMethod.`, {
+      proofPurpose: proof.proofPurpose,
+    });
+  }
+  const result = await jsigs.verify(parsed.credential, {
+    suite: suite(),
+    purpose: new jsigs.purposes.AssertionProofPurpose(),
+    documentLoader: lockedLoader(config, parsed.issuer!, key.didDocument),
+  });
+  if (!result.verified) {
+    const errors: any[] = (result.results ?? []).map((r: any) => r.error).filter(Boolean);
+    if (result.error) errors.push(...(result.error.errors ?? [result.error]));
+    const first = errors[0];
+    if (first instanceof StageFailure) throw first;
+    const message: string = first?.message ?? "unknown error";
+    if (/context|document loader|URL could not be dereferenced/i.test(message)) {
+      throw new StageFailure("CONTEXT_NOT_ALLOWED", `The proof could not be checked: ${message}`, { error: message });
+    }
+    throw new StageFailure(
+      "SIGNATURE_INVALID",
+      `The ${proof.type} proof does not verify with the issuer's key ${key.verificationMethod}: the credential was altered or signed with a different key.`,
+      { proofType: proof.type, kid: key.verificationMethod, keyThumbprint: key.thumbprint, error: message },
+    );
+  }
+  return { ...key, alg: proof.type };
 }

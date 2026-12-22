@@ -1,0 +1,49 @@
+@prefix sh:    <http://www.w3.org/ns/shacl#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix autra: <https://autra.utopia-world.dev/vocab/> .
+@prefix vc:    <https://www.w3.org/2018/credentials#> .
+
+# AUTRA membership card, v1. Published at
+# https://autra.utopia-world.dev/shapes/AUTRAMembership/v1.ttl and never changed: a new version gets a new URL.
+# The root shape applies to the credential node; the subject shape to its credentialSubject.
+autra:AUTRAMembershipShape
+    a sh:NodeShape ;
+    sh:targetClass autra:AUTRAMembershipCredential ;
+    sh:property [
+        sh:path vc:credentialSubject ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:node autra:AUTRAMembershipSubjectShape ;
+    ] .
+
+autra:AUTRAMembershipSubjectShape
+    a sh:NodeShape ;
+    sh:property [ sh:path autra:professional_name ; sh:name "professional_name" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 100 ] ;
+    sh:property [ sh:path autra:given_name ; sh:name "given_name" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 100 ] ;
+    sh:property [ sh:path autra:family_name ; sh:name "family_name" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 100 ] ;
+    sh:property [ sh:path autra:membership_number ; sh:name "membership_number" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^AUTRA-[0-9]{8}$" ] ;
+    sh:property [ sh:path autra:membership_category ; sh:name "membership_category" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "full" "associate" "student" "honorary" ) ] ;
+    sh:property [ sh:path autra:membership_status ; sh:name "membership_status" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "active" "suspended" "lapsed" ) ] ;
+    sh:property [ sh:path autra:good_standing ; sh:name "good_standing" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path autra:branch ; sh:name "branch" ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( "Arcadia" "Amaurot" "Anyder" "Eldorado" "Erewhon" "Shangri-La" ) ] ;
+    sh:property [ sh:path autra:member_since ; sh:name "member_since" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ] ;
+    sh:property [ sh:path autra:issue_date ; sh:name "issue_date" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ] ;
+    sh:property [ sh:path autra:expiry_date ; sh:name "expiry_date" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ] ;
+    sh:property [ sh:path autra:issuing_authority ; sh:name "issuing_authority" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue "AUTRA National" ] ;
+    sh:property [ sh:path autra:issuing_country ; sh:name "issuing_country" ;
+        sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue "UT" ] ;
+    sh:property [ sh:path autra:portrait ; sh:name "portrait" ;
+        sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^data:image/jpeg;base64," ] .

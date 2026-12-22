@@ -1,0 +1,22 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "@protected": true,
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "AUTRAMembershipCredential": "https://autra.utopia-world.dev/vocab/AUTRAMembershipCredential",
+    "professional_name": "https://autra.utopia-world.dev/vocab/professional_name",
+    "given_name": "https://autra.utopia-world.dev/vocab/given_name",
+    "family_name": "https://autra.utopia-world.dev/vocab/family_name",
+    "membership_number": "https://autra.utopia-world.dev/vocab/membership_number",
+    "membership_category": "https://autra.utopia-world.dev/vocab/membership_category",
+    "membership_status": "https://autra.utopia-world.dev/vocab/membership_status",
+    "good_standing": { "@id": "https://autra.utopia-world.dev/vocab/good_standing", "@type": "xsd:boolean" },
+    "branch": "https://autra.utopia-world.dev/vocab/branch",
+    "member_since": { "@id": "https://autra.utopia-world.dev/vocab/member_since", "@type": "xsd:date" },
+    "issue_date": { "@id": "https://autra.utopia-world.dev/vocab/issue_date", "@type": "xsd:date" },
+    "expiry_date": { "@id": "https://autra.utopia-world.dev/vocab/expiry_date", "@type": "xsd:date" },
+    "issuing_authority": "https://autra.utopia-world.dev/vocab/issuing_authority",
+    "issuing_country": "https://autra.utopia-world.dev/vocab/issuing_country",
+    "portrait": "https://autra.utopia-world.dev/vocab/portrait"
+  }
+}

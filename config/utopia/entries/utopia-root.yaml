@@ -1,0 +1,9 @@
+# Utopia's CAWG identity root (https://utopia-world.dev/pki/utopia-cawg-identity-root-g1.pem), trusted directly
+# until Utopia's signed CAWG identity trust list is published. Same format as trust-list-c2pa entries.
+name: Utopia CAWG Identity Root CA G1 (TEST)
+info_uri: https://utopia-world.dev/
+services:
+  - cert: certs/utopia-cawg-identity-root-g1.pem
+    status_history:
+      - status: trusted
+        since: 2026-12-19T00:00:00Z

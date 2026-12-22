@@ -4,7 +4,8 @@ import type { CredentialVerifier } from "./pipeline.js";
 
 export function createApp(verifier: CredentialVerifier): Express {
   const app = express();
-  app.use(express.json({ limit: "256kb" }));
+  // Credentials can carry a photo (data: URI).
+  app.use(express.json({ limit: "2mb" }));
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok", credentialTypes: verifier.config.credentialTypes.length, trustList: { description: verifier.trustList.description, ...verifier.trustList.status() } });
@@ -27,15 +28,21 @@ export function createApp(verifier: CredentialVerifier): Express {
   app.post("/verify", async (req: Request, res: Response, next: NextFunction) => {
     try {
       const body = req.body ?? {};
-      if (typeof body.jwt !== "string" || body.jwt === "") {
-        res.status(400).json({ title: "Bad Request", detail: 'Body must be JSON: { "jwt": "<VC-JWT>", "issuanceTime"?: "<RFC 3339>" }' });
+      const hasJwt = typeof body.jwt === "string" && body.jwt !== "";
+      const hasLd = body.credential && typeof body.credential === "object" && !Array.isArray(body.credential);
+      if (hasJwt === Boolean(hasLd)) {
+        res.status(400).json({
+          title: "Bad Request",
+          detail: 'Body must be JSON with one of: { "jwt": "<VC-JWT>" } or { "credential": { <JSON-LD credential with proof> } }, and optionally "issuanceTime": "<RFC 3339>"',
+        });
         return;
       }
       if (body.issuanceTime !== undefined && typeof body.issuanceTime !== "string") {
         res.status(400).json({ title: "Bad Request", detail: "issuanceTime must be an RFC 3339 string" });
         return;
       }
-      const report = await verifier.verify({ jwt: body.jwt, issuanceTime: body.issuanceTime }, { failFast: req.query.failFast === "true" });
+      const input = hasJwt ? { jwt: body.jwt } : { credential: body.credential };
+      const report = await verifier.verify({ ...input, issuanceTime: body.issuanceTime }, { failFast: req.query.failFast === "true" });
       // A failed verification is a successful request: always 200 with the report.
       res.status(200).json(report);
     } catch (e) {

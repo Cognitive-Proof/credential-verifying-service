@@ -7,9 +7,14 @@ import type { CredentialTypeConfig, VerifierConfig } from "../config.js";
 import { StageFailure } from "../report.js";
 
 export interface ParsedCredential {
+  /** vc-jwt: a compact JWS; ldp: a JSON-LD credential with an embedded proof (Data Integrity / Linked Data proof). */
+  format: "vc-jwt" | "ldp";
+  /** The compact JWS ("" for ldp). */
   jwt: string;
   header: Record<string, unknown>;
   payload: Record<string, unknown>;
+  /** For ldp: the embedded proof. */
+  proof?: Record<string, any>;
   /** The credential JSON-LD document (the payload itself for VC-JOSE, or payload.vc for VC 1.1 JWTs). */
   credential: Record<string, any>;
   /** Issuer as claimed by the credential (not yet proven). */
@@ -57,7 +62,36 @@ export function parseCredentialJwt(jwt: string): ParsedCredential {
   const credential = (payload.vc && typeof payload.vc === "object" ? payload.vc : payload) as Record<string, any>;
   let issuer = issuerOf(credential);
   if (!issuer && typeof payload.iss === "string") issuer = payload.iss;
-  return { jwt: jwt.trim(), header, payload, credential, issuer };
+  return { format: "vc-jwt", jwt: jwt.trim(), header, payload, credential, issuer };
+}
+
+/**
+ * Takes a JSON-LD credential with one embedded proof. The proof's verificationMethod plays the part of the JWT
+ * header's kid, so the proof and trust-list stages treat both formats alike.
+ */
+export function parseCredentialLd(credential: unknown): ParsedCredential {
+  if (!credential || typeof credential !== "object" || Array.isArray(credential)) {
+    throw new StageFailure("MALFORMED_CREDENTIAL", "The credential is not a JSON object.");
+  }
+  const cred = credential as Record<string, any>;
+  const proofs = asArray(cred.proof);
+  if (proofs.length === 0) throw new StageFailure("MALFORMED_CREDENTIAL", "The credential has no embedded proof.");
+  if (proofs.length > 1) {
+    throw new StageFailure("MALFORMED_CREDENTIAL", `The credential has ${proofs.length} proofs; this verifier takes one.`);
+  }
+  const proof = proofs[0] as Record<string, any>;
+  if (!proof || typeof proof !== "object" || typeof proof.type !== "string" || typeof proof.verificationMethod !== "string") {
+    throw new StageFailure("MALFORMED_CREDENTIAL", "The credential's proof needs a type and a verificationMethod.");
+  }
+  return {
+    format: "ldp",
+    jwt: "",
+    header: { kid: proof.verificationMethod, alg: proof.cryptosuite ?? proof.type },
+    payload: cred,
+    credential: cred,
+    proof,
+    issuer: issuerOf(cred),
+  };
 }
 
 function asArray(v: unknown): unknown[] {

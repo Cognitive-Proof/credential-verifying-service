@@ -59,6 +59,8 @@ export interface VerifierConfig {
     checkAtVerificationTime: boolean;
   };
   proof: {
+    /** Embedded (Linked Data) proof types accepted on JSON-LD credentials. */
+    acceptedProofTypes: string[];
     acceptedAlgs: string[];
     didMethods: Array<"web" | "key">;
     clockSkewSeconds: number;
@@ -130,6 +132,7 @@ export function loadConfig(configPath: string): VerifierConfig {
   }
   raw.proof ??= {};
   raw.proof.acceptedAlgs ??= ["EdDSA", "ES256", "ES384"];
+  raw.proof.acceptedProofTypes ??= ["Ed25519Signature2018", "Ed25519Signature2020"];
   raw.proof.didMethods ??= ["web", "key"];
   raw.proof.clockSkewSeconds ??= 300;
   raw.trustList.requiredEku ??= ["1.3.6.1.5.5.7.3.36"];
