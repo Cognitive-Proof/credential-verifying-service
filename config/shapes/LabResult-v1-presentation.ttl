@@ -1,0 +1,41 @@
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix cred: <https://www.w3.org/2018/credentials#> .
+@prefix lab:  <https://hospital.utopia-world.dev/vocab/> .
+
+# Lab result, v1, the `presentation` shape: what a verifier applies to a presentation. Only the fields that are always disclosed are required; the rest is checked when the holder shows it.
+# Published at https://hospital.utopia-world.dev/shapes/LabResult/v1-presentation.ttl and never changed: a new version gets a new URL.
+lab:LabResultShape
+    a sh:NodeShape ;
+    sh:targetClass lab:LabResultCredential ;
+    sh:property [ sh:path cred:issuer ; sh:name "issuer" ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path cred:validFrom ; sh:name "validFrom" ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path cred:validUntil ; sh:name "validUntil" ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path cred:credentialStatus ; sh:name "credentialStatus" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path cred:credentialSubject ; sh:name "credentialSubject" ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:node lab:LabResultSubjectShape ] .
+
+lab:LabResultSubjectShape
+    a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:pattern "^did:key:z6Mk" ;
+    sh:property [ sh:path lab:test_code ; sh:name "test_code" ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:pattern "^[a-z0-9]+(-[a-z0-9]+)*$" ; sh:maxLength 60 ] ;
+    sh:property [ sh:path lab:test_name ; sh:name "test_name" ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 100 ] ;
+    sh:property [ sh:path lab:low ; sh:name "low" ; sh:maxCount 1 ;
+        sh:datatype xsd:double ] ;
+    sh:property [ sh:path lab:high ; sh:name "high" ; sh:maxCount 1 ;
+        sh:datatype xsd:double ] ;
+    sh:property [ sh:path lab:unit ; sh:name "unit" ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 20 ] ;
+    sh:property [ sh:path lab:range_kind ; sh:name "range_kind" ; sh:maxCount 1 ;
+        sh:in ( "survivable extreme" ) ] ;
+    sh:property [ sh:path lab:finding ; sh:name "finding" ; sh:maxCount 1 ;
+        sh:in ( "Human" ) ] ;
+    sh:property [ sh:path lab:source_url ; sh:name "source_url" ; sh:maxCount 1 ;
+        sh:datatype xsd:anyURI ; sh:pattern "^https://" ] ;
+    sh:property [ sh:path lab:collected_at ; sh:name "collected_at" ; sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path lab:test_data ; sh:name "test_data" ; sh:maxCount 1 ;
+        sh:datatype xsd:boolean ; sh:in ( true ) ] .

@@ -1,3 +1,4 @@
+import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import jsigs from "jsonld-signatures";
 import request from "supertest";
@@ -6,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/http.js";
 import { verifyPresentation } from "../src/presentation.js";
 import { multikeyToJwk } from "../src/stages/did.js";
-import { CHALLENGE, DOMAIN, ISSUER, LIST_URL, MANDATORY, NOW, TYPE, makePhase4, newHolder, p256Issuer, present, type Holder } from "./phase4.js";
+import { CHALLENGE, DOMAIN, ISSUER, type Kind, LIST_URL, MANDATORY, NOW, TYPE, makePhase4, newHolder, p256Issuer, present, type Holder } from "./phase4.js";
 
 let env: Awaited<ReturnType<typeof makePhase4>>;
 let holder: Holder;
@@ -374,5 +375,42 @@ describe("POST /verify-presentation", () => {
     for (const missing of ["presentation", "challenge", "domain", "expectedTypes"]) {
       expect((await request(app).post("/verify-presentation").send({ ...body, [missing]: undefined })).status).toBe(400);
     }
+  });
+});
+
+describe("config/verifier.utopia.yaml", () => {
+  const REPO = resolve(import.meta.dirname, "..");
+  // As the contract lists them. The contexts and shapes are the ones the issuers publish.
+  const LAB: Kind = {
+    did: "did:web:hospital.utopia-world.dev",
+    type: "https://hospital.utopia-world.dev/credentials/LabResult/v1",
+    vcType: "LabResultCredential",
+    context: "https://hospital.utopia-world.dev/contexts/LabResult/v1.jsonld",
+    contextFile: join(REPO, "config/contexts/LabResult-v1.jsonld"),
+    listUrl: "https://hospital.utopia-world.dev/status/1",
+    subject: {
+      test_code: "body-temperature", test_name: "Body temperature", low: 13.7, high: 46.5, unit: "°C", range_kind: "survivable extreme",
+      finding: "Human", source_url: "https://example.org/source", collected_at: "2026-12-22T09:00:00Z", test_data: true,
+    },
+    reveal: ["test_name", "low", "high", "unit", "finding"].map((f) => `/credentialSubject/${f}`),
+  };
+
+  it.each([["LabResult", LAB]])("verifies a presented %s, and applies its shape", async (_name, kind) => {
+    const utopia = await makePhase4(kind, join(REPO, "config/verifier.utopia.yaml"));
+    const ask = async (base: any) =>
+      verifyPresentation(
+        utopia.verifier,
+        { presentation: await present(holder, [await utopia.derive(base)]), challenge: CHALLENGE, domain: DOMAIN, expectedTypes: [kind.type] },
+        { now: NOW },
+      );
+    const good = await ask(await utopia.issue(holder.did));
+    expect(good.errors).toEqual([]);
+    expect(good.verified).toBe(true);
+    const shown = kind.reveal.map((p) => p.split("/")[2]);
+    expect(good.credentials[0].disclosed).toEqual({ id: holder.did, ...Object.fromEntries(shown.map((f) => [f, kind.subject[f]])) });
+
+    const field = shown[0];
+    const bad = await ask(await utopia.issue(holder.did, { mutate: (c) => (c.credentialSubject[field] = "") }));
+    expect(codes(bad)).toEqual(["SHACL_VIOLATION"]);
   });
 });

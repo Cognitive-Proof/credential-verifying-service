@@ -1,0 +1,17 @@
+{
+  "@context": {
+    "@protected": true,
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "LabResultCredential": "https://hospital.utopia-world.dev/vocab/LabResultCredential",
+    "test_code": "https://hospital.utopia-world.dev/vocab/test_code",
+    "test_name": "https://hospital.utopia-world.dev/vocab/test_name",
+    "low": { "@id": "https://hospital.utopia-world.dev/vocab/low", "@type": "xsd:double" },
+    "high": { "@id": "https://hospital.utopia-world.dev/vocab/high", "@type": "xsd:double" },
+    "unit": "https://hospital.utopia-world.dev/vocab/unit",
+    "range_kind": "https://hospital.utopia-world.dev/vocab/range_kind",
+    "finding": "https://hospital.utopia-world.dev/vocab/finding",
+    "source_url": { "@id": "https://hospital.utopia-world.dev/vocab/source_url", "@type": "xsd:anyURI" },
+    "collected_at": { "@id": "https://hospital.utopia-world.dev/vocab/collected_at", "@type": "xsd:dateTime" },
+    "test_data": { "@id": "https://hospital.utopia-world.dev/vocab/test_data", "@type": "xsd:boolean" }
+  }
+}

@@ -68,7 +68,33 @@ export async function p256Issuer(did = ISSUER) {
   return { did, key, keys, publicJwk };
 }
 
-export async function makePhase4() {
+export interface Kind {
+  did: string;
+  type: string;
+  vcType: string;
+  context: string;
+  contextFile: string;
+  listUrl: string;
+  subject: Record<string, unknown>;
+  reveal: string[];
+}
+/** The Citizen Card, with this repo's own fixture context and shape. */
+export const CITIZEN: Kind = {
+  did: ISSUER,
+  type: TYPE,
+  vcType: "CitizenCardCredential",
+  context: CONTEXT,
+  contextFile: join(FIXTURES, "citizen-card-context.jsonld"),
+  listUrl: LIST_URL,
+  subject: { citizen_number: "UT-12345678", given_name: "Ada", family_name: "Starling", birth_date: "1990-01-01", portrait: "data:image/jpeg;base64,AAAA" },
+  reveal: ["/credentialSubject/citizen_number"],
+};
+
+/** An issuer of `kind`. With `config`, `verifier` uses that config file, but still trusts only the test CA. */
+export async function makePhase4(kind: Kind = CITIZEN, config?: string) {
+  const { did: ISSUER, listUrl: LIST_URL, type: TYPE, context: CONTEXT } = kind;
+  const origin = new URL(LIST_URL).origin;
+  contexts[CONTEXT] = JSON.parse(readFileSync(kind.contextFile, "utf8"));
   const dir = mkdtempSync(join(tmpdir(), "cvs-phase4-"));
   mkdirSync(join(dir, "entries"));
   const root = await makeRoot("CN=Test Utopia Root");
@@ -78,8 +104,8 @@ export async function makePhase4() {
     YAML.stringify({ name: "Test Utopia Root", services: [{ cert: "root.pem", status_history: [{ status: "trusted", since: "2025-01-01T00:00:00Z" }] }] }),
   );
 
-  const issuer = await p256Issuer();
-  const leaf = await makeLeaf("CN=Citizenship Office", root, { keys: issuer.keys, sanUri: "https://citizens.utopia-world.dev" });
+  const issuer = await p256Issuer(ISSUER);
+  const leaf = await makeLeaf("CN=Citizenship Office", root, { keys: issuer.keys, sanUri: origin });
   const multikey = await issuer.key.export({ publicKey: true, includeContext: false });
   const didDocument: Record<string, any> = {
     "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1", "https://w3id.org/security/jwk/v1"],
@@ -131,12 +157,12 @@ export async function makePhase4() {
   const issue = async (holder: string, o: { mutate?: (c: any) => void; mandatory?: string[]; signer?: any } = {}) => {
     const card: Record<string, any> = {
       "@context": [V2, CONTEXT],
-      type: ["VerifiableCredential", "CitizenCardCredential"],
+      type: ["VerifiableCredential", kind.vcType],
       issuer: ISSUER,
       validFrom: "2026-12-22T00:00:00Z",
       validUntil: "2031-12-22T00:00:00Z",
       credentialStatus: { id: `${LIST_URL}#4711`, type: "BitstringStatusListEntry", statusPurpose: "revocation", statusListIndex: "4711", statusListCredential: LIST_URL },
-      credentialSubject: { id: holder, citizen_number: "UT-12345678", given_name: "Ada", family_name: "Starling", birth_date: "1990-01-01", portrait: "data:image/jpeg;base64,AAAA" },
+      credentialSubject: { id: holder, ...kind.subject },
     };
     o.mutate?.(card);
     return jsigs.sign(card, {
@@ -145,7 +171,7 @@ export async function makePhase4() {
       documentLoader,
     });
   };
-  const derive = (base: any, reveal = ["/credentialSubject/citizen_number"]) =>
+  const derive = (base: any, reveal = kind.reveal) =>
     jsigs.derive(base, {
       suite: new DataIntegrityProof({ cryptosuite: sd.createDiscloseCryptosuite({ selectivePointers: reveal }) }),
       purpose: new AssertionProofPurpose(),
@@ -154,7 +180,7 @@ export async function makePhase4() {
 
   /** What the "network" serves. Replace entries per test. */
   const web: Record<string, () => Promise<Response>> = {
-    "https://citizens.utopia-world.dev/.well-known/did.json": async () => Response.json(didDocument),
+    [`${origin}/.well-known/did.json`]: async () => Response.json(didDocument),
     [LIST_URL]: async () => Response.json(await statusList()),
   };
   const fetched: string[] = [];
@@ -164,7 +190,8 @@ export async function makePhase4() {
     return web[url]() as any;
   };
   const httpPost: HttpPost = async (_url, body: any) => ({ status: 200, json: { ...body, authorized: true } });
-  const verifier = new CredentialVerifier(loadConfig(configPath), { fetch, httpPost });
+  const own = new CredentialVerifier(loadConfig(configPath), { fetch, httpPost });
+  const verifier = config ? new CredentialVerifier(loadConfig(config), { fetch, httpPost, trustList: own.trustList }) : own;
   return { issuer, didDocument, statusList, issue, derive, web, fetched, verifier };
 }
 
