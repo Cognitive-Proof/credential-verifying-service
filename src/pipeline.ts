@@ -16,14 +16,17 @@ import {
 import { checkAuthorization, defaultHttpPost, type HttpPost } from "./stages/authorization.js";
 import { checkConformance } from "./stages/conformance.js";
 import type { FetchLike } from "./stages/did.js";
-import { identifyType, parseCredentialJwt, type ParsedCredential } from "./stages/identify.js";
-import { resolveSigningKey, verifySignature, type ProofOutcome } from "./stages/proof.js";
+import { identifyType, parseCredentialJwt, parseCredentialLd, type ParsedCredential } from "./stages/identify.js";
+import { resolveSigningKey, verifyLdProof, verifySignature, type ProofOutcome } from "./stages/proof.js";
+import { calculateJwkThumbprint } from "jose";
 import { checkTrustList } from "./stages/trustlist.js";
 import { createTrustListProvider, type TrustListProvider } from "./trustlist/provider.js";
 
 export interface VerifyInput {
-  /** The VC-JWT (compact JWS). */
-  jwt: string;
+  /** The VC-JWT (compact JWS). Give this or credential. */
+  jwt?: string;
+  /** A JSON-LD credential with an embedded proof. */
+  credential?: Record<string, unknown>;
   /** Issuance time established by the upstream timestamp service (RFC 3339). */
   issuanceTime?: string;
 }
@@ -92,7 +95,7 @@ export class CredentialVerifier {
     let parsed: ParsedCredential | null = null;
     let type: CredentialTypeConfig | null = null;
     await run("identify", async () => {
-      parsed = parseCredentialJwt(input.jwt);
+      parsed = input.credential !== undefined ? parseCredentialLd(input.credential) : parseCredentialJwt(input.jwt ?? "");
       type = identifyType(this.config, parsed);
       return pass(`${type.name} (${type.id})`, { credentialType: type.id, authority: type.authority });
     });
@@ -112,6 +115,9 @@ export class CredentialVerifier {
     } else if (p && parseTime(p.credential.validFrom)) {
       issuance = parseTime(p.credential.validFrom)!;
       timeSource = "validFrom";
+    } else if (p && parseTime(p.credential.issuanceDate)) {
+      issuance = parseTime(p.credential.issuanceDate)!;
+      timeSource = "issuanceDate";
     } else if (p && typeof p.payload.iat === "number") {
       issuance = new Date(p.payload.iat * 1000);
       timeSource = "jwt iat";
@@ -128,7 +134,7 @@ export class CredentialVerifier {
     await run("proof", async () => {
       if (!p) return skipped(["identify"], "the credential could not be parsed.");
       key = await resolveSigningKey(this.config, p, this.fetch);
-      const proof = await verifySignature(this.config, p, key);
+      const proof = p.format === "ldp" ? await verifyLdProof(this.config, p, key) : await verifySignature(this.config, p, key);
       return pass(`Signed by ${proof.verificationMethod} (${proof.alg}).`, {
         verificationMethod: proof.verificationMethod,
         alg: proof.alg,
@@ -170,7 +176,10 @@ export class CredentialVerifier {
       if (!p || !p.issuer) return skipped(["identify"], "the credential could not be parsed.");
       if (timeError) throw timeError;
       const k = key as Omit<ProofOutcome, "alg"> | null;
-      const out = await checkTrustList(this.config, this.trustList, p.header, p.issuer, k?.thumbprint ?? null, issuance, now);
+      // A JSON-LD proof has no JWS header: the certificate comes from x5c on a verification method in the issuer's
+      // DID document that publishes the same key as the one that signed (checked again against the leaf).
+      const header = p.format === "ldp" ? await certificateFromDidDocument(k) : p.header;
+      const out = await checkTrustList(this.config, this.trustList, header, p.issuer, k?.thumbprint ?? null, issuance, now);
       return pass(`Signer certificate chains to "${out.anchor}".`, { anchor: out.anchorSubject, chain: out.chain, checks: out.checks });
     });
 
@@ -179,10 +188,13 @@ export class CredentialVerifier {
       if (!p) return skipped(["identify"], "the credential could not be parsed.");
       const skew = this.config.proof.clockSkewSeconds * 1000;
       const cred = p.credential;
-      const from = cred.validFrom !== undefined ? parseTime(cred.validFrom) : null;
-      const until = cred.validUntil !== undefined ? parseTime(cred.validUntil) : null;
-      if (cred.validFrom !== undefined && !from) throw new StageFailure("MALFORMED_CREDENTIAL", `validFrom ${JSON.stringify(cred.validFrom)} is not a valid date-time.`);
-      if (cred.validUntil !== undefined && !until) throw new StageFailure("MALFORMED_CREDENTIAL", `validUntil ${JSON.stringify(cred.validUntil)} is not a valid date-time.`);
+      // VC 2.0 validFrom/validUntil, or VC 1.1 issuanceDate/expirationDate.
+      const fromKey = cred.validFrom !== undefined ? "validFrom" : "issuanceDate";
+      const untilKey = cred.validUntil !== undefined ? "validUntil" : "expirationDate";
+      const from = cred[fromKey] !== undefined ? parseTime(cred[fromKey]) : null;
+      const until = cred[untilKey] !== undefined ? parseTime(cred[untilKey]) : null;
+      if (cred[fromKey] !== undefined && !from) throw new StageFailure("MALFORMED_CREDENTIAL", `${fromKey} ${JSON.stringify(cred[fromKey])} is not a valid date-time.`);
+      if (cred[untilKey] !== undefined && !until) throw new StageFailure("MALFORMED_CREDENTIAL", `${untilKey} ${JSON.stringify(cred[untilKey])} is not a valid date-time.`);
       if (from && from.getTime() > now.getTime() + skew) {
         throw new StageFailure("CREDENTIAL_NOT_YET_VALID", `The credential is not valid until ${from.toISOString()} (now ${now.toISOString()}).`, { validFrom: from.toISOString() });
       }
@@ -213,4 +225,17 @@ export class CredentialVerifier {
       errors,
     };
   }
+}
+
+/** For a JSON-LD proof: x5c from the DID document's verification method whose key is the signing key. */
+async function certificateFromDidDocument(key: Omit<ProofOutcome, "alg"> | null): Promise<Record<string, unknown>> {
+  if (!key) return {};
+  for (const vm of (key.didDocument.verificationMethod ?? []) as any[]) {
+    const jwk = vm?.publicKeyJwk;
+    if (!jwk || !Array.isArray(jwk.x5c)) continue;
+    const { x5c, ...pub } = jwk;
+    const thumb = await calculateJwkThumbprint(pub, "sha256").catch(() => null);
+    if (thumb === key.thumbprint) return { x5c, kid: vm.id };
+  }
+  return {};
 }

@@ -1,6 +1,6 @@
 # credential-verifying-service
 
-Verifies a W3C Verifiable Credential (VC-JWT) in the CAWG trust system, following the CAWG
+Verifies a W3C Verifiable Credential (a VC-JWT, or a JSON-LD credential with an embedded Linked Data proof) in the CAWG trust system, following the CAWG
 Credential Governance and Trust Framework proposal (Dec 2026). See [PLAN.md](PLAN.md) for the design.
 
 Each credential goes through these checks, and every check reports its own result:
@@ -8,11 +8,11 @@ Each credential goes through these checks, and every check reports its own resul
 | Stage | Question | How |
 |---|---|---|
 | identify | Is this a credential type the verifier knows? | `type` + `@context` matched against `config/verifier.yaml` |
-| proof | Is the signature valid? | issuer DID (did:web / did:key) → `assertionMethod` key → JWS verify |
+| proof | Is the signature valid? | issuer DID (did:web / did:key) → `assertionMethod` key → JWS verify, or the embedded proof (`Ed25519Signature2018`, `Ed25519Signature2020`) with contexts and the DID document from a locked loader |
 | authorization | Was the issuer allowed to issue this type at issuance time? | TRQP `POST /authorization` with `context.time` |
 | conformance | Is the data correct? | JSON-LD → RDF (pinned contexts only) → SHACL shape applied to the credential node |
-| trustList | Is the signer on the trust list? | JWS `x5c` leaf key = signing key, SAN URI = did:web origin, chain to a trust anchor, EKU `documentSigning`, anchor trusted at issuance time |
-| validity | Is it within `validFrom` / `validUntil`? | clock with configurable skew |
+| trustList | Is the signer on the trust list? | JWS `x5c` (for a JSON-LD proof: `x5c` on the DID document's verification method with the signing key) leaf key = signing key, SAN URI = did:web origin, chain to a trust anchor, EKU `documentSigning`, anchor trusted at issuance time |
+| validity | Is it within `validFrom` / `validUntil` (VC 1.1: `issuanceDate` / `expirationDate`)? | clock with configurable skew |
 
 All stages run even when one fails, so one call shows everything that's wrong. A stage that needs
 a failed stage's output is `skipped` and names that stage. Each failure has a code, a
@@ -60,6 +60,21 @@ npm run serve           # HTTP on :8080
 GET  /health
 GET  /credential-types
 POST /verify        { "jwt": "<VC-JWT>", "issuanceTime"?: "<RFC 3339>" }     ?failFast=true
+POST /verify        { "credential": { <JSON-LD credential with proof> }, "issuanceTime"?: … }
+```
+
+The CLI takes either: a file that starts with `{` is a JSON-LD credential.
+
+### Utopia World
+
+[config/verifier.utopia.yaml](config/verifier.utopia.yaml) is the configuration deployed at
+`https://verify.utopia-world.dev`: AUTRA's membership card (issued by `did:web:autra.utopia-world.dev` over
+DIDComm v2, `Ed25519Signature2018`), authorized by the Utopia Performers Registry, with the signer certificate
+chaining to the Utopia CAWG root (trusted directly until Utopia's signed list is published).
+
+```bash
+npm run verify -- -c config/verifier.utopia.yaml tests/fixtures/autra-card.json
+docker build -t credential-verifying-service . && docker run -p 8080:8080 -e VERIFIER_CONFIG=config/verifier.utopia.yaml credential-verifying-service
 ```
 
 `/verify` returns 200 with the report whether or not the credential verified. A 400 means the

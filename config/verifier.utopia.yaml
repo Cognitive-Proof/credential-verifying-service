@@ -1,0 +1,50 @@
+# credential-verifying-service for Utopia World (verify.utopia-world.dev).
+# Paths are relative to this file. Schema: schemas/config.schema.json (checked at startup).
+
+trqp:
+  registries:
+    - authority: did:web:performers-registry.utopia-world.dev
+      endpoint: https://performers-registry.utopia-world.dev
+      timeoutMs: 5000
+
+trustList:
+  # The Utopia root directly, until Utopia's signed CAWG identity list is published (then mode: etsi).
+  mode: mock
+  mock:
+    entries: utopia/entries
+    baseDir: utopia
+  requiredEku:
+    - 1.3.6.1.5.5.7.3.36                   # documentSigning (CAWG cert enrollment profile)
+  checkAtVerificationTime: true
+
+proof:
+  acceptedAlgs: [EdDSA, ES256, ES384]
+  acceptedProofTypes: [Ed25519Signature2018, Ed25519Signature2020]
+  didMethods: [web, key]
+  clockSkewSeconds: 300
+
+contexts:
+  - url: https://www.w3.org/ns/credentials/v2
+    file: contexts/credentials-v2.jsonld
+    sha256: 59955ced6697d61e03f2b2556febe5308ab16842846f5b586d7f1f7adec92734
+  - url: https://www.w3.org/2018/credentials/v1
+    file: contexts/credentials-v1.jsonld
+    sha256: ab4ddd9a531758807a79a5b450510d61ae8d147eab966cc9a200c07095b0cdcc
+
+credentialTypes:
+  - id: https://autra.utopia-world.dev/credentials/AUTRAMembership/v1
+    name: AUTRA membership card
+    authority: did:web:performers-registry.utopia-world.dev
+    vcType: AUTRAMembershipCredential
+    typeIri: https://autra.utopia-world.dev/vocab/AUTRAMembershipCredential
+    context:
+      url: https://autra.utopia-world.dev/contexts/AUTRAMembership/v1.jsonld
+      file: contexts/AUTRAMembership-v1.jsonld
+      sha256: f4146d5d66aec180442b0a71a86f24660d0528d43cc7c5254b14383238e9e144
+    shape:
+      file: shapes/AUTRAMembership-v1.ttl
+      sha256: c0485c8fdd5da8b403629e820feda74238510dad7081ef5e39be00dba29d3ff6
+      shapeIri: https://autra.utopia-world.dev/vocab/AUTRAMembershipShape
+    trqp:
+      action: issue
+      resource: https://autra.utopia-world.dev/credentials/AUTRAMembership/v1

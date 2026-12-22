@@ -22,6 +22,11 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@digitalbazaar/ed25519-signature-2018": "^4.2.0",
+    "@digitalbazaar/ed25519-signature-2020": "^5.4.0",
+    "@digitalbazaar/ed25519-verification-key-2018": "^4.0.0",
+    "@digitalbazaar/ed25519-verification-key-2020": "^4.2.0",
+    "@digitalbazaar/vc": "^7.3.0",
     "@peculiar/x509": "^1.14.3",
     "@zazuko/env": "^3.0.6",
     "ajv": "^8.20.0",
@@ -30,6 +35,7 @@
     "express": "^4.22.3",
     "jose": "^6.3.1",
     "jsonld": "^9.0.0",
+    "jsonld-signatures": "^11.6.0",
     "n3": "^1.26.0",
     "rdf-validate-shacl": "^0.7.0",
     "yaml": "^2.9.1"

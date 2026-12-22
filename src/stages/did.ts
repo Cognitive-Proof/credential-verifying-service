@@ -179,7 +179,7 @@ export function selectAssertionMethod(document: DidDocument, did: string, kid: u
   } else {
     throw new StageFailure(
       "VERIFICATION_METHOD_NOT_FOUND",
-      `The JWT header has no kid and the DID document has ${assertionIds.length} assertion methods, so the signing key is ambiguous.`,
+      `The proof names no key and the DID document has ${assertionIds.length} assertion methods, so the signing key is ambiguous.`,
       { assertionMethods: assertionIds },
     );
   }
@@ -212,8 +212,20 @@ export function selectAssertionMethod(document: DidDocument, did: string, kid: u
     } catch (e) {
       throw new StageFailure("UNSUPPORTED_KEY", `Verification method ${wanted}: ${(e as Error).message}.`, { kid: wanted });
     }
+  } else if (typeof vm.publicKeyBase58 === "string" && vm.type === "Ed25519VerificationKey2018") {
+    // Ed25519VerificationKey2018 (used by Ed25519Signature2018, e.g. Credo): the raw 32-byte key in base58btc.
+    let raw: Uint8Array;
+    try {
+      raw = base58btcDecode(vm.publicKeyBase58);
+    } catch (e) {
+      throw new StageFailure("UNSUPPORTED_KEY", `Verification method ${wanted}: ${(e as Error).message}.`, { kid: wanted });
+    }
+    if (raw.length !== 32) {
+      throw new StageFailure("UNSUPPORTED_KEY", `Verification method ${wanted}: an Ed25519 key is 32 bytes, this is ${raw.length}.`, { kid: wanted });
+    }
+    jwk = { kty: "OKP", crv: "Ed25519", x: Buffer.from(raw).toString("base64url") };
   } else {
-    throw new StageFailure("UNSUPPORTED_KEY", `Verification method ${wanted} has neither publicKeyJwk nor publicKeyMultibase.`, { kid: wanted });
+    throw new StageFailure("UNSUPPORTED_KEY", `Verification method ${wanted} has neither publicKeyJwk, publicKeyMultibase nor an Ed25519 publicKeyBase58.`, { kid: wanted });
   }
   return { id: wanted, type: String(vm.type ?? ""), jwk };
 }

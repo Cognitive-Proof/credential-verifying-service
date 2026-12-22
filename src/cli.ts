@@ -7,7 +7,7 @@ import { CredentialVerifier } from "./pipeline.js";
 import { renderText } from "./report.js";
 
 const program = new Command()
-  .argument("<file>", "file with the VC-JWT (or - for stdin)")
+  .argument("<file>", "file with the VC-JWT or JSON-LD credential (or - for stdin)")
   .option("-c, --config <path>", "config file", process.env.VERIFIER_CONFIG ?? "config/verifier.yaml")
   .option("-t, --issuance-time <time>", "issuance time from the upstream timestamp service (RFC 3339)")
   .option("--fail-fast", "stop at the first failing stage")
@@ -17,9 +17,11 @@ const opts = program.opts();
 const file = program.args[0];
 
 try {
-  const jwt = readFileSync(file === "-" ? 0 : file, "utf8").trim();
+  const text = readFileSync(file === "-" ? 0 : file, "utf8").trim();
+  // A JSON object is a JSON-LD credential with an embedded proof; anything else is a VC-JWT.
+  const input = text.startsWith("{") ? { credential: JSON.parse(text) } : { jwt: text };
   const verifier = new CredentialVerifier(loadConfig(opts.config));
-  const report = await verifier.verify({ jwt, issuanceTime: opts.issuanceTime }, { failFast: !!opts.failFast });
+  const report = await verifier.verify({ ...input, issuanceTime: opts.issuanceTime }, { failFast: !!opts.failFast });
   console.log(opts.json ? JSON.stringify(report, null, 2) : renderText(report));
   process.exit(report.verified ? 0 : 1);
 } catch (e) {

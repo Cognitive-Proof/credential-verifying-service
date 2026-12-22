@@ -1,0 +1,34 @@
+{
+    "@context": [
+        "https://www.w3.org/ns/did/v1",
+        "https://w3id.org/security/suites/ed25519-2018/v1",
+        "https://w3id.org/security/suites/jws-2020/v1"
+    ],
+    "id": "did:web:autra.utopia-world.dev",
+    "verificationMethod": [
+        {
+            "id": "did:web:autra.utopia-world.dev#key-1",
+            "type": "Ed25519VerificationKey2018",
+            "controller": "did:web:autra.utopia-world.dev",
+            "publicKeyBase58": "GSH7YKkRgZ9BKovR4CeZqVnZbn7LFrEQnDQEasrzhcSx"
+        },
+        {
+            "id": "did:web:autra.utopia-world.dev#key-1-x509",
+            "type": "JsonWebKey2020",
+            "controller": "did:web:autra.utopia-world.dev",
+            "publicKeyJwk": {
+                "kty": "OKP",
+                "crv": "Ed25519",
+                "x": "5VkK-gU_bN5D3XoiT1M9ryNYu0aFgZzkioR3fV3E0j0",
+                "x5c": [
+                    "MIIChDCCAiugAwIBAgIQbYSQwbVxXpyjClijIFn2iDAKBggqhkjOPQQDAjB3MQswCQYDVQQGEwJYWDEVMBMGA1UECgwMVXRvcGlhIFdvcmxkMScwJQYDVQQLDB5UZXN0OiBub3QgZm9yIHByb2R1Y3Rpb24gdHJ1c3QxKDAmBgNVBAMMH1V0b3BpYSBDQVdHIElkZW50aXR5IFJvb3QgQ0EgRzEwHhcNMjYxMjE5MjMxMTExWhcNMjcxMjE5MjMxNjExWjBHMQswCQYDVQQGDAJVUzEXMBUGA1UECgwOTm90U1NMIEV4YW1wbGUxHzAdBgNVBAMMFmF1dHJhLnV0b3BpYS13b3JsZC5kZXYwKjAFBgMrZXADIQDlWQr6BT9s3kPdeiJPUz2vI1i7RoWBnOSKhHd9XcTSPaOB9zCB9DAfBgNVHSMEGDAWgBTq7gbgx433EaNRKujsFGdnZ1JiDDAqBgNVHREEIzAhhh9odHRwczovL2F1dHJhLnV0b3BpYS13b3JsZC5kZXYvMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDJDAwBgNVHR8EKTAnMCWgI6Ahhh9odHRwczovL2NhLnV0b3BpYS13b3JsZC5kZXYvY3JsMB0GA1UdDgQWBBQkZa+0z2prTh4aIqUYkjwByw3JizAMBgNVHRMBAf8EAjAAMCEGA1UdIAQaMBgwFgYUaYGn6d+x8/DiqcO6wOSdh/mD3zYwCgYIKoZIzj0EAwIDRwAwRAIgTY/ivIYoxg/zxoUsCinX+G2/aoxORNYUipjMolnZUmECIBWATuG+Ce3v59XsyDkJlFGvBWLg835tkAzohd5Trx8n",
+                    "MIICLTCCAdSgAwIBAgIQSsnMliCowTgMFD/bVO+xMzAKBggqhkjOPQQDAjB3MQswCQYDVQQGEwJYWDEVMBMGA1UECgwMVXRvcGlhIFdvcmxkMScwJQYDVQQLDB5UZXN0OiBub3QgZm9yIHByb2R1Y3Rpb24gdHJ1c3QxKDAmBgNVBAMMH1V0b3BpYSBDQVdHIElkZW50aXR5IFJvb3QgQ0EgRzEwHhcNMjYxMjE5MTYwMTA5WhcNMzYxMjE4MTYwMTA5WjB3MQswCQYDVQQGEwJYWDEVMBMGA1UECgwMVXRvcGlhIFdvcmxkMScwJQYDVQQLDB5UZXN0OiBub3QgZm9yIHByb2R1Y3Rpb24gdHJ1c3QxKDAmBgNVBAMMH1V0b3BpYSBDQVdHIElkZW50aXR5IFJvb3QgQ0EgRzEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARLzDq1gfg9Fc0SZKxs7WaKZ/Z2XlYFhgLAAuKnzFHG7Jqmh0wBsUiAc0HisVjioziikBZ6Qr1a7T7ZZKkfXMuoo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQU6u4G4MeN9xGjUSro7BRnZ2dSYgwwCgYIKoZIzj0EAwIDRwAwRAIgVA2L+s4C23RlP711vmRgXIqfHGsM/soEFv0BdlAJx/oCIFygu3moS6YY2g2O0cwNYB5y3GDYAqAP/dRkFnFI5PRC"
+                ]
+            }
+        }
+    ],
+    "assertionMethod": [
+        "did:web:autra.utopia-world.dev#key-1",
+        "did:web:autra.utopia-world.dev#key-1-x509"
+    ]
+}
