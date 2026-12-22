@@ -1,0 +1,42 @@
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix cred: <https://www.w3.org/2018/credentials#> .
+@prefix cz:   <https://citizens.utopia-world.dev/vocab/> .
+
+# Citizen Card, v1, the `presentation` shape: what a verifier applies to a presentation. Only the fields that are always
+# disclosed are required; the rest is checked when the holder shows it.
+# Published at https://citizens.utopia-world.dev/shapes/CitizenCard/v1-presentation.ttl and never changed: a new version gets a new URL.
+cz:CitizenCardShape
+    a sh:NodeShape ;
+    sh:targetClass cz:CitizenCardCredential ;
+    sh:property [ sh:path cred:issuer ; sh:name "issuer" ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path cred:validFrom ; sh:name "validFrom" ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path cred:validUntil ; sh:name "validUntil" ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path cred:credentialStatus ; sh:name "credentialStatus" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path cred:credentialSubject ; sh:name "credentialSubject" ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:node cz:CitizenCardSubjectShape ] .
+
+cz:CitizenCardSubjectShape
+    a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:pattern "^did:key:z6Mk" ;
+    sh:property [ sh:path cz:citizen_number ; sh:name "citizen_number" ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:pattern "^UT-[0-9]{8}$" ] ;
+    sh:property [ sh:path cz:given_name ; sh:name "given_name" ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 100 ] ;
+    sh:property [ sh:path cz:family_name ; sh:name "family_name" ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:minLength 1 ; sh:maxLength 100 ] ;
+    sh:property [ sh:path cz:birth_date ; sh:name "birth_date" ; sh:maxCount 1 ;
+        sh:datatype xsd:date ] ;
+    sh:property [ sh:path cz:portrait ; sh:name "portrait" ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:pattern "^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$" ; sh:maxLength 60000 ] ;
+    sh:property [ sh:path cz:issue_date ; sh:name "issue_date" ; sh:maxCount 1 ;
+        sh:datatype xsd:date ] ;
+    sh:property [ sh:path cz:expiry_date ; sh:name "expiry_date" ; sh:maxCount 1 ;
+        sh:datatype xsd:date ] ;
+    sh:property [ sh:path cz:issuing_authority ; sh:name "issuing_authority" ; sh:maxCount 1 ;
+        sh:in ( "Utopia Citizenship Office" ) ] ;
+    sh:property [ sh:path cz:issuing_country ; sh:name "issuing_country" ; sh:maxCount 1 ;
+        sh:in ( "UT" ) ] ;
+    sh:property [ sh:path cz:self_declared ; sh:name "self_declared" ; sh:maxCount 1 ;
+        sh:datatype xsd:boolean ; sh:in ( true ) ] .

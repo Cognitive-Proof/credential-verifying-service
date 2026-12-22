@@ -1,0 +1,17 @@
+{
+  "@context": {
+    "@protected": true,
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "CitizenCardCredential": "https://citizens.utopia-world.dev/vocab/CitizenCardCredential",
+    "citizen_number": "https://citizens.utopia-world.dev/vocab/citizen_number",
+    "given_name": "https://citizens.utopia-world.dev/vocab/given_name",
+    "family_name": "https://citizens.utopia-world.dev/vocab/family_name",
+    "birth_date": { "@id": "https://citizens.utopia-world.dev/vocab/birth_date", "@type": "xsd:date" },
+    "portrait": "https://citizens.utopia-world.dev/vocab/portrait",
+    "issue_date": { "@id": "https://citizens.utopia-world.dev/vocab/issue_date", "@type": "xsd:date" },
+    "expiry_date": { "@id": "https://citizens.utopia-world.dev/vocab/expiry_date", "@type": "xsd:date" },
+    "issuing_authority": "https://citizens.utopia-world.dev/vocab/issuing_authority",
+    "issuing_country": "https://citizens.utopia-world.dev/vocab/issuing_country",
+    "self_declared": { "@id": "https://citizens.utopia-world.dev/vocab/self_declared", "@type": "xsd:boolean" }
+  }
+}

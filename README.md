@@ -106,8 +106,8 @@ DIDComm v2, `Ed25519Signature2018`), authorized by the Utopia Performers Registr
 chaining to the Utopia CAWG root (trusted directly until Utopia's signed list is published).
 
 It also accepts the hospital's lab result (`ecdsa-sd-2023`, authorized by the health registry, revocable). Its context
-and `presentation` shape are pinned from `utopia-hospital/vocab`. The Citizen Card's entry is in the file, commented
-out, until the Citizenship Office's context and shape exist to pin.
+and `presentation` shape are pinned from `utopia-hospital/vocab`. The Citizen Card's are pinned
+from `utopia-citizenship/vocab`.
 
 ```bash
 npm run verify -- -c config/verifier.utopia.yaml tests/fixtures/autra-card.json

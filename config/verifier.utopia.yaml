@@ -80,22 +80,20 @@ credentialTypes:
       resource: https://hospital.utopia-world.dev/credentials/LabResult/v1
     requireStatus: true
 
-  # Citizen Card: waiting for the Citizenship Office's published files (utopia-citizenship/vocab). To add it, copy them
-  # in, fill in the digests (shasum -a 256) and the shape's IRI, and uncomment.
-  # - id: https://citizens.utopia-world.dev/credentials/CitizenCard/v1
-  #   name: Citizen Card
-  #   authority: did:web:citizenship-registry.utopia-world.dev
-  #   vcType: CitizenCardCredential
-  #   typeIri: https://citizens.utopia-world.dev/vocab/CitizenCardCredential
-  #   context:
-  #     url: https://citizens.utopia-world.dev/contexts/CitizenCard/v1.jsonld
-  #     file: contexts/CitizenCard-v1.jsonld
-  #     sha256: <digest>
-  #   shape:
-  #     file: shapes/CitizenCard-v1-presentation.ttl
-  #     sha256: <digest>
-  #     shapeIri: https://citizens.utopia-world.dev/vocab/CitizenCardShape
-  #   trqp:
-  #     action: issue
-  #     resource: https://citizens.utopia-world.dev/credentials/CitizenCard/v1
-  #   requireStatus: true
+  - id: https://citizens.utopia-world.dev/credentials/CitizenCard/v1
+    name: Citizen Card
+    authority: did:web:citizenship-registry.utopia-world.dev
+    vcType: CitizenCardCredential
+    typeIri: https://citizens.utopia-world.dev/vocab/CitizenCardCredential
+    context:
+      url: https://citizens.utopia-world.dev/contexts/CitizenCard/v1.jsonld
+      file: contexts/CitizenCard-v1.jsonld
+      sha256: f37415816437d34a3bd40b1062034f69ee4c7b9a9a3ad9313fdac6c1e961b531
+    shape:
+      file: shapes/CitizenCard-v1-presentation.ttl
+      sha256: 59a8fda34987b10af1e415d49ddcc8146ba70589c156c7a5c839305f1e098c93
+      shapeIri: https://citizens.utopia-world.dev/vocab/CitizenCardShape
+    trqp:
+      action: issue
+      resource: https://citizens.utopia-world.dev/credentials/CitizenCard/v1
+    requireStatus: true
