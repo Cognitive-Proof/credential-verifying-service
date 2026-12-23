@@ -2,7 +2,7 @@
   "name": "credential-verifying-service",
   "version": "0.1.0",
   "description": "Verifies W3C Verifiable Credentials in the CAWG trust system: proof, TRQP authorization, SHACL conformance, trust list",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
