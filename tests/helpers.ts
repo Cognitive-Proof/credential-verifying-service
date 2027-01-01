@@ -3,6 +3,7 @@
  * a real TRQP registry (HTTPTRQPService + AdminPolicyService from cawg-trqp) on an ephemeral port,
  * and a config file pointing at all of it.
  */
+import { createHash, webcrypto } from "node:crypto";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
@@ -10,8 +11,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { HTTPTRQPService } from "@cognitiveproof/cawg-trqp";
 import { AdminPolicyService, InMemoryAdminStore } from "@cognitiveproof/cawg-trqp-plugin-admin";
+import * as x509 from "@peculiar/x509";
 import YAML from "yaml";
-import { loadConfig } from "../src/config.js";
+import { loadConfig, type VerifierConfig } from "../src/config.js";
+import { createRegistryDirectory } from "../src/registries.js";
 import { CredentialVerifier } from "../src/pipeline.js";
 import {
   derB64,
@@ -161,3 +164,42 @@ export async function makeEnv() {
 }
 
 export type Env = Awaited<ReturnType<typeof makeEnv>>;
+
+export async function makeListSigner(name = "CN=Test Trust List Signer") {
+  const keys = (await webcrypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-384" }, true, ["sign", "verify"])) as unknown as CryptoKeyPair;
+  const cert = await x509.X509CertificateGenerator.createSelfSigned({
+    serialNumber: "0a",
+    name,
+    notBefore: new Date("2025-01-01T00:00:00Z"),
+    notAfter: new Date("2035-01-01T00:00:00Z"),
+    keys: keys as any,
+    signingAlgorithm: { name: "ECDSA", hash: "SHA-384" },
+  });
+  return { cert, keys };
+}
+export type Signer = Awaited<ReturnType<typeof makeListSigner>>;
+
+/** Signs like trust-list-c2pa (compact JWS, ES384). WebCrypto directly, so legacy `crit: ["sigT"]` headers can be produced too. */
+export async function signList(payload: string, signer: Signer, header: Record<string, unknown> = {}, headerCert = signer.cert) {
+  const der = Buffer.from(headerCert.rawData);
+  const h = {
+    alg: "ES384",
+    typ: "jose",
+    cty: "json",
+    x5c: [der.toString("base64")],
+    "x5t#S256": createHash("sha256").update(der).digest("base64url"),
+    iat: Math.floor(Date.parse("2026-12-01T00:00:00Z") / 1000),
+    ...header,
+  };
+  const input = `${Buffer.from(JSON.stringify(h)).toString("base64url")}.${Buffer.from(payload).toString("base64url")}`;
+  const sig = await webcrypto.subtle.sign({ name: "ECDSA", hash: "SHA-384" }, signer.keys.privateKey, new TextEncoder().encode(input));
+  return `${input}.${Buffer.from(sig).toString("base64url")}`;
+}
+
+const noNetwork = () => Promise.reject(new Error("no network in tests"));
+
+/** The registries of config/verifier.utopia.yaml, from the list as published on 31 December 2026 (sequence 2), and as of then. */
+export function utopiaRegistries(config: VerifierConfig) {
+  const registryList = { ...config.trqp.registryList!, source: join(REPO, "tests/fixtures") };
+  return createRegistryDirectory({ ...config, trqp: { registryList } }, noNetwork, () => new Date("2027-01-02T00:00:00Z"));
+}

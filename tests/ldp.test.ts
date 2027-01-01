@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { CredentialVerifier } from "../src/pipeline.js";
 import type { HttpPost } from "../src/stages/authorization.js";
+import { utopiaRegistries } from "./helpers.js";
 
 const REPO = resolve(import.meta.dirname, "..");
 const ISSUER = "did:web:autra.utopia-world.dev";
@@ -24,7 +25,7 @@ const authorized: HttpPost = async (_url, body: any) => ({
 function verifier(doc = didDoc(), httpPost: HttpPost = authorized) {
   const config = loadConfig(resolve(REPO, "config/verifier.utopia.yaml"));
   config.proof.didDocuments = { [ISSUER]: doc };
-  return new CredentialVerifier(config, { httpPost, fetch: (() => Promise.reject(new Error("no network in tests"))) as any });
+  return new CredentialVerifier(config, { registries: utopiaRegistries(config), httpPost, fetch: (() => Promise.reject(new Error("no network in tests"))) as any });
 }
 
 describe("JSON-LD credential (AUTRA membership card)", () => {

@@ -5,8 +5,8 @@
 # Only credential types listed under credentialTypes are accepted.
 
 trqp:
-  # Which TRQP registry answers for which governing authority. Stands in for the
-  # "trusted registry list" (framework section 6) until that list format exists.
+  # Which TRQP registry answers for which governing authority. A signed
+  # registry list can say it instead (trqp.registryList): see verifier.utopia.yaml.
   registries:
     - authority: did:web:org.example
       endpoint: http://localhost:5050      # npm run dev:trqp  (5000 is taken by AirPlay on macOS)

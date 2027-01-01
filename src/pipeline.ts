@@ -20,6 +20,7 @@ import type { FetchLike } from "./stages/did.js";
 import { identifyType, parseCredentialJwt, parseCredentialLd, type ParsedCredential } from "./stages/identify.js";
 import { resolveSigningKey, verifyLdProof, verifySignature, type ProofOutcome } from "./stages/proof.js";
 import { calculateJwkThumbprint } from "jose";
+import { createRegistryDirectory, type RegistryDirectory } from "./registries.js";
 import { checkStatus } from "./stages/status.js";
 import { checkTrustList } from "./stages/trustlist.js";
 import { createTrustListProvider, type TrustListProvider } from "./trustlist/provider.js";
@@ -42,6 +43,7 @@ export interface VerifierDeps {
   fetch?: FetchLike;
   httpPost?: HttpPost;
   trustList?: TrustListProvider;
+  registries?: RegistryDirectory;
 }
 
 function parseTime(v: unknown): Date | null {
@@ -52,6 +54,7 @@ function parseTime(v: unknown): Date | null {
 
 export class CredentialVerifier {
   readonly trustList: TrustListProvider;
+  readonly registries: RegistryDirectory;
   private readonly fetch: FetchLike;
   private readonly httpPost: HttpPost;
 
@@ -61,6 +64,7 @@ export class CredentialVerifier {
   ) {
     this.fetch = deps.fetch ?? (globalThis.fetch as unknown as FetchLike);
     this.trustList = deps.trustList ?? createTrustListProvider(config, this.fetch);
+    this.registries = deps.registries ?? createRegistryDirectory(config, this.fetch);
     this.httpPost = deps.httpPost ?? defaultHttpPost;
   }
 
@@ -90,7 +94,7 @@ export class CredentialVerifier {
     await run("identify", async () => {
       parsed = input.credential !== undefined ? parseCredentialLd(input.credential) : parseCredentialJwt(input.jwt ?? "");
       type = identifyType(this.config, parsed);
-      return pass(`${type.name} (${type.id})`, { credentialType: type.id, authority: type.authority });
+      return pass(`${type.name} (${type.id})`, { credentialType: type.id, ...(type.authority ? { authority: type.authority } : {}) });
     });
     const p = parsed as ParsedCredential | null;
     const t = type as CredentialTypeConfig | null;
@@ -141,12 +145,13 @@ export class CredentialVerifier {
       if (!p || !t) return skipped(["identify"], "the credential type is unknown, so there is no authority or resource to ask about.");
       if (!p.issuer) throw new StageFailure("MALFORMED_CREDENTIAL", "The credential has no issuer to look up.");
       if (timeError) throw timeError;
-      const out = await checkAuthorization(this.config, t, p.issuer, issuance.toISOString(), this.httpPost);
+      const out = await checkAuthorization(this.registries, t, p.issuer, issuance.toISOString(), this.httpPost);
       const warnings = stages.proof?.status === "pass" ? [] : ["The issuer named in the credential was checked, but the proof stage did not confirm the credential is really from that issuer."];
       return pass(
         `${p.issuer} was authorized to ${t.trqp.action} ${t.name} at ${issuance.toISOString()}.`,
         {
           registry: out.registry,
+          authority: out.authority,
           queriedTime: issuance.toISOString(),
           timeSource,
           evidence: out.response.evidence ?? [],

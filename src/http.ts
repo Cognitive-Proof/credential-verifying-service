@@ -9,20 +9,22 @@ export function createApp(verifier: CredentialVerifier): Express {
   app.use(express.json({ limit: "2mb" }));
 
   app.get("/health", (_req, res) => {
-    res.json({ status: "ok", credentialTypes: verifier.config.credentialTypes.length, trustList: { description: verifier.trustList.description, ...verifier.trustList.status() } });
+    res.json({ status: "ok", credentialTypes: verifier.config.credentialTypes.length, trustList: { description: verifier.trustList.description, ...verifier.trustList.status() }, registries: { description: verifier.registries.description, ...verifier.registries.status() } });
   });
 
-  app.get("/credential-types", (_req, res) => {
+  app.get("/credential-types", async (_req, res) => {
+    const now = new Date();
     res.json(
-      verifier.config.credentialTypes.map((t) => ({
+      await Promise.all(verifier.config.credentialTypes.map(async (t) => ({
         id: t.id,
         name: t.name,
-        authority: t.authority,
+        // Null when no registry governs the type now, or the registry list can't be used (/health says why).
+        authority: (await verifier.registries.find(t, now).catch(() => null))?.authority ?? null,
         vcType: t.vcType,
         context: { url: t.context.url, sha256: t.context.sha256 },
         shape: { iri: t.shape.shapeIri, sha256: t.shape.sha256 },
         trqp: t.trqp,
-      })),
+      }))),
     );
   });
 

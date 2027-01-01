@@ -1,10 +1,12 @@
 /**
  * Stage 2: was the issuer authorized by the governing authority to issue this credential type
- * at the issuance time? Asks the TRQP registry configured for the authority (never an endpoint
- * the credential supplies) with a point-in-time query: POST {endpoint}/authorization.
+ * at the issuance time? Asks the TRQP registry that governed the type then, by the config or the
+ * signed registry list (never an endpoint the credential supplies), with a point-in-time query: POST {endpoint}/authorization.
  */
-import type { CredentialTypeConfig, VerifierConfig } from "../config.js";
+import type { CredentialTypeConfig, RegistryConfig } from "../config.js";
+import type { RegistryDirectory } from "../registries.js";
 import { StageFailure } from "../report.js";
+import { TrustListError } from "../trustlist/signed.js";
 
 export type HttpPost = (url: string, body: unknown, timeoutMs: number) => Promise<{ status: number; json: unknown }>;
 
@@ -33,6 +35,7 @@ export const defaultHttpPost: HttpPost = async (url, body, timeoutMs) => {
 
 export interface AuthorizationOutcome {
   registry: string;
+  authority: string;
   query: Record<string, unknown>;
   response: Record<string, unknown>;
 }
@@ -45,24 +48,41 @@ const REASONS: Record<string, string> = {
   invalid_context_time: "the registry could not parse the requested time",
 };
 
+async function findRegistry(registries: RegistryDirectory, type: CredentialTypeConfig, time: string): Promise<RegistryConfig> {
+  let registry;
+  try {
+    registry = await registries.find(type, new Date(time));
+  } catch (e) {
+    if (!(e instanceof TrustListError)) throw e;
+    throw new StageFailure(
+      e.code.replace("TRUST_LIST", "REGISTRY_LIST"),
+      `Which registry governs ${type.name} cannot be determined: ${e.message} Authorization is unknown, not denied.`,
+      { registryList: registries.description, ...e.detail },
+      "indeterminate",
+    );
+  }
+  if (!registry) {
+    throw new StageFailure(
+      "NO_REGISTRY_FOR_TYPE",
+      `No registry was recognized for ${type.trqp.action} ${type.trqp.resource} at ${time}.`,
+      { ...type.trqp, queriedTime: time, registryList: registries.description },
+    );
+  }
+  return registry;
+}
+
 export async function checkAuthorization(
-  config: VerifierConfig,
+  registries: RegistryDirectory,
   type: CredentialTypeConfig,
   issuer: string,
   time: string,
   post: HttpPost,
 ): Promise<AuthorizationOutcome> {
-  const registry = config.trqp.registries.find((r) => r.authority === type.authority);
-  if (!registry) {
-    // loadConfig already guarantees this; kept as a defensive check.
-    throw new StageFailure("NO_REGISTRY_FOR_AUTHORITY", `No TRQP registry is configured for authority ${type.authority}.`, {
-      authority: type.authority,
-    });
-  }
+  const registry = await findRegistry(registries, type, time);
   const url = `${registry.endpoint.replace(/\/+$/, "")}/authorization`;
   const query = {
     entity_id: issuer,
-    authority_id: type.authority,
+    authority_id: registry.authority,
     action: type.trqp.action,
     resource: type.trqp.resource,
     context: { time },
@@ -105,7 +125,7 @@ export async function checkAuthorization(
     const reason = typeof body.reason === "string" ? body.reason : "unspecified";
     throw new StageFailure(
       "ISSUER_NOT_AUTHORIZED",
-      `${issuer} was not authorized by ${type.authority} to ${type.trqp.action} ${type.name} (${type.id}) at ${time}: ${REASONS[reason] ?? `registry reason "${reason}"`}.`,
+      `${issuer} was not authorized by ${registry.authority} to ${type.trqp.action} ${type.name} (${type.id}) at ${time}: ${REASONS[reason] ?? `registry reason "${reason}"`}.`,
       {
         reason,
         queriedTime: time,
@@ -115,5 +135,5 @@ export async function checkAuthorization(
       },
     );
   }
-  return { registry: url, query, response: body };
+  return { registry: url, authority: registry.authority, query, response: body };
 }

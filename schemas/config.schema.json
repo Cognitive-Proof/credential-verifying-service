@@ -58,9 +58,6 @@
     "trqp": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "registries"
-      ],
       "properties": {
         "registries": {
           "type": "array",
@@ -88,8 +85,80 @@
               }
             }
           }
+        },
+        "registryList": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "list",
+            "type",
+            "pinnedSigner"
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "description": "Base URL (e.g. https://trust.utopia-world.dev/v1/latest) or a local directory."
+            },
+            "list": {
+              "type": "string",
+              "description": "List basename, e.g. UTOPIA-TRUSTED-REGISTRY-LIST."
+            },
+            "pinnedSigner": {
+              "type": "string",
+              "description": "PEM of the list-signing certificate to pin (take it from the list's repo, not the server)."
+            },
+            "pinnedSignerSha256": {
+              "type": "string",
+              "pattern": "^([0-9A-Fa-f]{2}:?){32}$",
+              "description": "Optional fingerprint the pinned certificate must have."
+            },
+            "minSequence": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "stateFile": {
+              "type": "string",
+              "description": "Optional file persisting the highest accepted sequence number (rollback protection across restarts)."
+            },
+            "refreshSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3600
+            },
+            "compareJson": {
+              "type": "boolean",
+              "default": false,
+              "description": "Also fetch <list>.json and require it to equal the signed payload."
+            },
+            "type": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Expected `type` of the payload."
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3000,
+              "description": "For each registry's answer."
+            }
+          },
+          "description": "Utopia's trusted registry list: a signed list of which registry answers for each credential type, and since when."
         }
-      }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "registries"
+          ]
+        },
+        {
+          "required": [
+            "registryList"
+          ]
+        }
+      ]
     },
     "trustList": {
       "type": "object",
@@ -278,7 +347,6 @@
         "required": [
           "id",
           "name",
-          "authority",
           "vcType",
           "typeIri",
           "context",
@@ -294,7 +362,8 @@
             "type": "string"
           },
           "authority": {
-            "type": "string"
+            "type": "string",
+            "description": "Which of trqp.registries governs the type. Not with trqp.registryList, which says so itself."
           },
           "vcType": {
             "type": "string",

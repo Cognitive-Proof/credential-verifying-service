@@ -2,7 +2,7 @@
  * ETSI trust list provider: lists built and signed here exactly like trust-list-c2pa does
  * (LoTE JSON, ServiceHistory newest first, compact JWS ES384 with x5c, x5t#S256 and iat).
  */
-import { createHash, webcrypto } from "node:crypto";
+import { webcrypto } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,27 +12,13 @@ import { loadConfig } from "../src/config.js";
 import { CredentialVerifier } from "../src/pipeline.js";
 import { EtsiTrustListProvider } from "../src/trustlist/etsi.js";
 import { TrustListError } from "../src/trustlist/provider.js";
-import { NOW, makeEnv, type Env } from "./helpers.js";
+import { NOW, makeEnv, makeListSigner, signList, type Env, type Signer } from "./helpers.js";
 
 x509.cryptoProvider.set(webcrypto as unknown as Crypto);
 const LIST = "CAWG-IDENTITY-TRUST-LIST";
 const SCHEME = "CAWG Identity Trust List (DEV / TEST)";
 const TRUSTED = "http://c2pa.org/conformance/trust-list/trusted";
 const UNTRUSTED = "http://c2pa.org/conformance/trust-list/untrusted";
-
-async function makeListSigner(name = "CN=Test Trust List Signer") {
-  const keys = (await webcrypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-384" }, true, ["sign", "verify"])) as unknown as CryptoKeyPair;
-  const cert = await x509.X509CertificateGenerator.createSelfSigned({
-    serialNumber: "0a",
-    name,
-    notBefore: new Date("2025-01-01T00:00:00Z"),
-    notAfter: new Date("2035-01-01T00:00:00Z"),
-    keys: keys as any,
-    signingAlgorithm: { name: "ECDSA", hash: "SHA-384" },
-  });
-  return { cert, keys };
-}
-type Signer = Awaited<ReturnType<typeof makeListSigner>>;
 
 interface EntitySpec {
   name: string;
@@ -77,23 +63,6 @@ function buildLote(entities: EntitySpec[], opts: { seq?: number; nextUpdate?: st
       })),
     },
   };
-}
-
-/** Signs like trust-list-c2pa (compact JWS, ES384). WebCrypto directly, so legacy `crit: ["sigT"]` headers can be produced too. */
-async function signList(payload: string, signer: Signer, header: Record<string, unknown> = {}, headerCert = signer.cert) {
-  const der = Buffer.from(headerCert.rawData);
-  const h = {
-    alg: "ES384",
-    typ: "jose",
-    cty: "json",
-    x5c: [der.toString("base64")],
-    "x5t#S256": createHash("sha256").update(der).digest("base64url"),
-    iat: Math.floor(Date.parse("2026-12-01T00:00:00Z") / 1000),
-    ...header,
-  };
-  const input = `${Buffer.from(JSON.stringify(h)).toString("base64url")}.${Buffer.from(payload).toString("base64url")}`;
-  const sig = await webcrypto.subtle.sign({ name: "ECDSA", hash: "SHA-384" }, signer.keys.privateKey, new TextEncoder().encode(input));
-  return `${input}.${Buffer.from(sig).toString("base64url")}`;
 }
 
 /** Writes <dir>/<LIST>.jws/.json and returns the directory. */

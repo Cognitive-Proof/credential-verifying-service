@@ -16,6 +16,7 @@ import { createCredential, createList } from "@digitalbazaar/vc-bitstring-status
 import jsigs from "jsonld-signatures";
 import YAML from "yaml";
 import { loadConfig } from "../src/config.js";
+import { utopiaRegistries } from "./helpers.js";
 import { CredentialVerifier } from "../src/pipeline.js";
 import type { FetchLike } from "../src/stages/did.js";
 import type { HttpPost } from "../src/stages/authorization.js";
@@ -191,7 +192,8 @@ export async function makePhase4(kind: Kind = CITIZEN, config?: string) {
   };
   const httpPost: HttpPost = async (_url, body: any) => ({ status: 200, json: { ...body, authorized: true } });
   const own = new CredentialVerifier(loadConfig(configPath), { fetch, httpPost });
-  const verifier = config ? new CredentialVerifier(loadConfig(config), { fetch, httpPost, trustList: own.trustList }) : own;
+  const utopia = config ? loadConfig(config) : null;
+  const verifier = utopia ? new CredentialVerifier(utopia, { fetch, httpPost, trustList: own.trustList, registries: utopiaRegistries(utopia) }) : own;
   return { issuer, didDocument, statusList, issue, derive, web, fetched, verifier };
 }
 

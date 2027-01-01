@@ -102,7 +102,7 @@ The CLI takes a credential in either form: a file that starts with `{` is a JSON
 
 [config/verifier.utopia.yaml](config/verifier.utopia.yaml) is the configuration deployed at
 `https://verify.utopia-world.dev`: AUTRA's membership card (issued by `did:web:autra.utopia-world.dev` over
-DIDComm v2, `Ed25519Signature2018`), authorized by the Utopia Performers Registry, with the signer certificate
+DIDComm v2, `Ed25519Signature2018`), authorized by the registry that Utopia's Trusted Registry List names (the Utopia Performers Registry), with the signer certificate
 chaining to the Utopia CAWG root (trusted directly until Utopia's signed list is published).
 
 It also accepts the hospital's lab result (`ecdsa-sd-2023`, authorized by the health registry, revocable). Its context
@@ -125,10 +125,17 @@ the file and setting named.
 
 - **credentialTypes:** for each type: `vcType` (term), `typeIri` (expanded IRI), the pinned
   JSON-LD context (`url`, `file`, `sha256`), the pinned SHACL shape (`file`, `sha256`, `shapeIri` of
-  the root `sh:NodeShape`), the governing `authority`, and the TRQP `action`/`resource`.
+  the root `sh:NodeShape`), the governing `authority` (only with `trqp.registries`), and the TRQP `action`/`resource`.
 - **contexts:** base contexts every credential may use (the W3C VC v2 context is included).
   Contexts are never fetched at runtime. A credential that uses an unpinned context fails with `CONTEXT_NOT_ALLOWED`.
-- **trqp.registries:** which TRQP endpoint answers for which authority.
+- **trqp:** which TRQP registry to ask about each credential type. One of:
+  - `registries` names them here: the `endpoint` for each `authority`, and each credential type says its `authority`.
+  - `registryList` reads Utopia's signed
+    [Trusted Registry List](https://github.com/Cognitive-Proof/utopia-world/tree/main/trust-list#the-registry-list), which
+    says which registry governs each `action` and `resource`, and since when. The one that governed the type at issuance
+    time is asked, so credential types must not name an `authority`. The list gets the same nine checks, refresh and
+    failing closed as `trustList` with `mode: etsi` below; `type` stands in for the `SchemeName`. While it can't be used,
+    the authorization stage is `indeterminate`.
 - **trustList:** two providers. Both keep each anchor's status history, so trust is judged at issuance time.
   - `mode: mock` reads trust-list-c2pa style entries (`entries/*.yaml` + PEM files, including
     `status_history`), so entries can be copied from that repo.
@@ -165,7 +172,7 @@ Published definitions are immutable. If a context or shape changes, add a new ve
 
 1. Put the context in `config/contexts/` and the shape in `config/shapes/`.
 2. Run `shasum -a 256` on both and add a `credentialTypes` entry.
-3. Make sure its `authority` has a `trqp.registries` entry.
+3. Make sure its `authority` has a `trqp.registries` entry, or that the registry list has its `action` and `resource`.
 
 ## Error codes
 
@@ -173,7 +180,7 @@ Published definitions are immutable. If a context or shape changes, add a new ve
 |---|---|
 | identify | `MALFORMED_CREDENTIAL`, `UNKNOWN_CREDENTIAL_TYPE`, `CONTEXT_MISMATCH`, `AMBIGUOUS_CREDENTIAL_TYPE` |
 | proof | `DID_RESOLUTION_FAILED`, `DID_METHOD_NOT_SUPPORTED`, `VERIFICATION_METHOD_NOT_FOUND`, `KEY_NOT_AUTHORIZED_FOR_ASSERTION`, `KID_NOT_ISSUER`, `UNSUPPORTED_KEY`, `ALG_NOT_ACCEPTED`, `KEY_ALG_MISMATCH`, `ISSUER_MISMATCH`, `SIGNATURE_INVALID`, `BASE_PROOF_PRESENTED`, `PROOF_EXPIRED`, `JSONLD_NOT_PLAIN` |
-| authorization | `ISSUER_NOT_AUTHORIZED` (reason `no_matching_policy` / `revoked` / `expired` / `not_yet_granted`), `TRQP_UNREACHABLE`, `TRQP_BAD_RESPONSE`, `INVALID_ISSUANCE_TIME` |
+| authorization | `ISSUER_NOT_AUTHORIZED` (reason `no_matching_policy` / `revoked` / `expired` / `not_yet_granted`), `TRQP_UNREACHABLE`, `TRQP_BAD_RESPONSE`, `INVALID_ISSUANCE_TIME`, `NO_REGISTRY_FOR_TYPE`, `REGISTRY_LIST_UNAVAILABLE` / `REGISTRY_LIST_INVALID` / `REGISTRY_LIST_STALE` |
 | conformance | `CONTEXT_NOT_ALLOWED`, `JSONLD_EXPANSION_FAILED`, `SHAPE_NOT_APPLIED`, `SHACL_VIOLATION` |
 | trustList | `SIGNER_CERT_MISSING`, `CERT_PARSE_FAILED`, `SIGNER_KEY_CERT_MISMATCH`, `CERT_SUBJECT_MISMATCH`, `CHAIN_INVALID`, `SIGNER_NOT_ON_TRUST_LIST`, `CERT_EXPIRED`, `CERT_NOT_YET_VALID`, `CERT_USAGE_INVALID`, `SIGNER_ANCHOR_UNTRUSTED_AT_TIME`, `SIGNER_CERT_UNVERIFIED`, `INVALID_ISSUANCE_TIME`, `TRUST_LIST_UNAVAILABLE`, `TRUST_LIST_INVALID`, `TRUST_LIST_STALE` |
 | validity | `CREDENTIAL_NOT_YET_VALID`, `CREDENTIAL_EXPIRED`, `MALFORMED_CREDENTIAL` |

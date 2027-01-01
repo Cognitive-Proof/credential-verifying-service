@@ -18,6 +18,18 @@ const addFormats = ((addFormatsMod as any).default ?? addFormatsMod) as any;
 
 export class ConfigError extends Error {}
 
+/** A list signed by a pinned signer: src/trustlist/signed.ts. */
+export interface SignedListConfig {
+  source: string;
+  list: string;
+  pinnedSigner: string;
+  pinnedSignerSha256?: string;
+  minSequence: number;
+  stateFile?: string;
+  refreshSeconds: number;
+  compareJson: boolean;
+}
+
 export interface RegistryConfig {
   authority: string;
   endpoint: string;
@@ -27,7 +39,8 @@ export interface RegistryConfig {
 export interface CredentialTypeConfig {
   id: string;
   name: string;
-  authority: string;
+  /** Which of trqp.registries governs the type. Unset when a registry list says so instead. */
+  authority?: string;
   vcType: string;
   typeIri: string;
   context: { url: string; file: string; sha256: string };
@@ -42,21 +55,12 @@ export interface CredentialTypeConfig {
 export interface VerifierConfig {
   /** Absolute path of the config file. */
   path: string;
-  trqp: { registries: RegistryConfig[] };
+  /** One of the two: registries named here, or the signed list that names them. */
+  trqp: { registries?: RegistryConfig[]; registryList?: SignedListConfig & { type: string; timeoutMs: number } };
   trustList: {
     mode: "mock" | "etsi";
     mock?: { entries: string; baseDir: string };
-    etsi?: {
-      source: string;
-      list: string;
-      schemeName: string;
-      pinnedSigner: string;
-      pinnedSignerSha256?: string;
-      minSequence: number;
-      stateFile?: string;
-      refreshSeconds: number;
-      compareJson: boolean;
-    };
+    etsi?: SignedListConfig & { schemeName: string };
     requiredEku: string[];
     checkAtVerificationTime: boolean;
   };
@@ -80,6 +84,7 @@ export interface VerifierConfig {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = resolve(here, "..", "schemas", "config.schema.json");
+const SIGNED_LIST_DEFAULTS = { minSequence: 0, refreshSeconds: 3600, compareJson: false };
 const SH_NODE_SHAPE = "http://www.w3.org/ns/shacl#NodeShape";
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
@@ -145,16 +150,15 @@ export function loadConfig(configPath: string): VerifierConfig {
   raw.status = { timeoutMs: 5000, maxResponseBytes: 1024 * 1024, maxListBytes: 2 * 1024 * 1024, ...raw.status };
   raw.trustList.requiredEku ??= ["1.3.6.1.5.5.7.3.36"];
   raw.trustList.checkAtVerificationTime ??= true;
-  for (const r of raw.trqp.registries) r.timeoutMs ??= 3000;
+  for (const r of raw.trqp.registries ?? []) r.timeoutMs ??= 3000;
+  if (raw.trqp.registryList) raw.trqp.registryList = { ...SIGNED_LIST_DEFAULTS, timeoutMs: 3000, ...raw.trqp.registryList };
 
   if (raw.trustList.mode === "mock" && !raw.trustList.mock) {
     throw new ConfigError(`Config ${path}: trustList.mode is "mock" but trustList.mock is missing`);
   }
   if (raw.trustList.mode === "etsi") {
     if (!raw.trustList.etsi) throw new ConfigError(`Config ${path}: trustList.mode is "etsi" but trustList.etsi is missing`);
-    raw.trustList.etsi.minSequence ??= 0;
-    raw.trustList.etsi.refreshSeconds ??= 3600;
-    raw.trustList.etsi.compareJson ??= false;
+    raw.trustList.etsi = { ...SIGNED_LIST_DEFAULTS, ...raw.trustList.etsi };
   }
 
   // Contexts: base + one per credential type. Same URL twice must be the same file.
@@ -168,14 +172,16 @@ export function loadConfig(configPath: string): VerifierConfig {
   };
   for (const c of raw.contexts) addContext(c, `contexts[${c.url}]`);
 
-  const registries: RegistryConfig[] = raw.trqp.registries;
+  const registries: RegistryConfig[] | undefined = raw.trqp.registries;
   const ids = new Set<string>();
   const credentialTypes: CredentialTypeConfig[] = raw.credentialTypes.map((t: any, i: number) => {
     const what = `credentialTypes[${i}] (${t.id})`;
     if (ids.has(t.id)) throw new ConfigError(`${what}: duplicate credential type id`);
     ids.add(t.id);
     addContext(t.context, `${what}.context`);
-    if (!registries.some((r) => r.authority === t.authority)) {
+    if (!registries) {
+      if (t.authority) throw new ConfigError(`${what}: remove authority: trqp.registryList says which registry governs each type`);
+    } else if (!registries.some((r) => r.authority === t.authority)) {
       throw new ConfigError(`${what}: no trqp.registries entry for authority ${t.authority}`);
     }
     const ttl = readPinned(baseDir, t.shape.file, t.shape.sha256, `${what}.shape`).toString("utf8");
@@ -208,7 +214,7 @@ export function loadConfig(configPath: string): VerifierConfig {
 
   return {
     path,
-    trqp: { registries },
+    trqp: raw.trqp,
     trustList: raw.trustList,
     proof: { ...raw.proof, didDocuments },
     status: raw.status,
