@@ -11,9 +11,12 @@ import { join, resolve } from "node:path";
 import { createHash, webcrypto } from "node:crypto";
 import * as x509 from "@peculiar/x509";
 import YAML from "yaml";
-import { ConfigError, resolvePath, type VerifierConfig } from "../config.js";
+import { ConfigError, resolvePath, type VerifierConfig, type SignedListConfig } from "../config.js";
 import type { FetchLike } from "../stages/did.js";
 import { EtsiTrustListProvider } from "./etsi.js";
+import type { SignedListOptions } from "./signed.js";
+
+export { TrustListError } from "./signed.js";
 
 x509.cryptoProvider.set(webcrypto as unknown as Crypto);
 
@@ -42,17 +45,6 @@ export interface TrustListProvider {
   /** Throws TrustListError when the list cannot be loaded or fails verification. */
   anchors(): Promise<TrustAnchor[]>;
   status(): TrustListStatus;
-}
-
-/** The trust list itself could not be used (not the signer's fault): reported as indeterminate. */
-export class TrustListError extends Error {
-  constructor(
-    readonly code: "TRUST_LIST_UNAVAILABLE" | "TRUST_LIST_INVALID" | "TRUST_LIST_STALE",
-    message: string,
-    readonly detail: Record<string, unknown> = {},
-  ) {
-    super(message);
-  }
 }
 
 export class MockTrustListProvider implements TrustListProvider {
@@ -105,36 +97,42 @@ export class MockTrustListProvider implements TrustListProvider {
   }
 }
 
+/** The settings every signed list has in the config, with its paths resolved and the pinned signer read. */
+export function signedListOptions(config: VerifierConfig, e: SignedListConfig, what: string): Omit<SignedListOptions, "fetch" | "now"> {
+  const pinnedPath = resolvePath(config, e.pinnedSigner);
+  let pem: string;
+  try {
+    pem = readFileSync(pinnedPath, "utf8");
+  } catch (err) {
+    throw new ConfigError(`${what}.pinnedSigner: cannot read ${pinnedPath}: ${(err as Error).message}`);
+  }
+  if (e.pinnedSignerSha256) {
+    const der = Buffer.from(new x509.X509Certificate(pem).rawData);
+    const fp = createHash("sha256").update(der).digest("hex");
+    if (fp !== e.pinnedSignerSha256.replace(/:/g, "").toLowerCase()) {
+      throw new ConfigError(`${what}.pinnedSigner: SHA-256 of ${pinnedPath} is ${fp}, but the config pins ${e.pinnedSignerSha256}`);
+    }
+  }
+  return {
+    source: /^https?:\/\//.test(e.source) ? e.source : resolvePath(config, e.source),
+    list: e.list,
+    pinnedSignerPem: pem,
+    minSequence: e.minSequence,
+    stateFile: e.stateFile ? resolvePath(config, e.stateFile) : undefined,
+    refreshSeconds: e.refreshSeconds,
+    compareJson: e.compareJson,
+  };
+}
+
 export function createTrustListProvider(config: VerifierConfig, fetchImpl: FetchLike): TrustListProvider {
   if (config.trustList.mode === "mock" && config.trustList.mock) {
     return new MockTrustListProvider(resolvePath(config, config.trustList.mock.entries), resolvePath(config, config.trustList.mock.baseDir));
   }
   if (config.trustList.mode === "etsi" && config.trustList.etsi) {
     const e = config.trustList.etsi;
-    const source = /^https?:\/\//.test(e.source) ? e.source : resolvePath(config, e.source);
-    const pinnedPath = resolvePath(config, e.pinnedSigner);
-    let pem: string;
-    try {
-      pem = readFileSync(pinnedPath, "utf8");
-    } catch (err) {
-      throw new ConfigError(`trustList.etsi.pinnedSigner: cannot read ${pinnedPath}: ${(err as Error).message}`);
-    }
-    if (e.pinnedSignerSha256) {
-      const der = Buffer.from(new x509.X509Certificate(pem).rawData);
-      const fp = createHash("sha256").update(der).digest("hex");
-      if (fp !== e.pinnedSignerSha256.replace(/:/g, "").toLowerCase()) {
-        throw new ConfigError(`trustList.etsi.pinnedSigner: SHA-256 of ${pinnedPath} is ${fp}, but the config pins ${e.pinnedSignerSha256}`);
-      }
-    }
     return new EtsiTrustListProvider({
-      source,
-      list: e.list,
+      ...signedListOptions(config, e, "trustList.etsi"),
       schemeName: e.schemeName,
-      pinnedSignerPem: pem,
-      minSequence: e.minSequence,
-      stateFile: e.stateFile ? resolvePath(config, e.stateFile) : undefined,
-      refreshSeconds: e.refreshSeconds,
-      compareJson: e.compareJson,
       fetch: fetchImpl,
     });
   }

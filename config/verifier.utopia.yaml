@@ -2,16 +2,16 @@
 # Paths are relative to this file. Schema: schemas/config.schema.json (checked at startup).
 
 trqp:
-  registries:
-    - authority: did:web:performers-registry.utopia-world.dev
-      endpoint: https://performers-registry.utopia-world.dev
-      timeoutMs: 5000
-    - authority: did:web:citizenship-registry.utopia-world.dev
-      endpoint: https://citizenship-registry.utopia-world.dev
-      timeoutMs: 5000
-    - authority: did:web:health-registry.utopia-world.dev
-      endpoint: https://health-registry.utopia-world.dev
-      timeoutMs: 5000
+  # Which registry governs each credential type, and since when: Utopia's signed Trusted Registry List.
+  registryList:
+    source: https://trust.utopia-world.dev/v1/latest
+    list: UTOPIA-TRUSTED-REGISTRY-LIST
+    type: UtopiaTrustedRegistryList          # the same key signs Utopia's other lists
+    pinnedSigner: utopia/list-signer.pem     # copied from utopia-world/pki/utopia-trust-list-signer.pem, never from the server
+    pinnedSignerSha256: "04:84:C2:8C:4C:40:E8:94:1E:DB:4C:8F:07:BD:D7:54:CF:94:21:69:CA:6C:09:7A:F7:A1:4A:F3:53:C7:A7:90"
+    minSequence: 2                           # the first one published. Nothing is kept between restarts, so this is the floor
+    refreshSeconds: 3600
+    timeoutMs: 5000                          # for each registry's answer
 
 trustList:
   # The Utopia root directly, until Utopia's signed CAWG identity list is published (then mode: etsi).
@@ -46,7 +46,6 @@ contexts:
 credentialTypes:
   - id: https://autra.utopia-world.dev/credentials/AUTRAMembership/v1
     name: AUTRA membership card
-    authority: did:web:performers-registry.utopia-world.dev
     vcType: AUTRAMembershipCredential
     typeIri: https://autra.utopia-world.dev/vocab/AUTRAMembershipCredential
     context:
@@ -64,7 +63,6 @@ credentialTypes:
   # The hospital's `presentation` shape: only the always-disclosed fields are required.
   - id: https://hospital.utopia-world.dev/credentials/LabResult/v1
     name: Lab result
-    authority: did:web:health-registry.utopia-world.dev
     vcType: LabResultCredential
     typeIri: https://hospital.utopia-world.dev/vocab/LabResultCredential
     context:
@@ -82,7 +80,6 @@ credentialTypes:
 
   - id: https://citizens.utopia-world.dev/credentials/CitizenCard/v1
     name: Citizen Card
-    authority: did:web:citizenship-registry.utopia-world.dev
     vcType: CitizenCardCredential
     typeIri: https://citizens.utopia-world.dev/vocab/CitizenCardCredential
     context:

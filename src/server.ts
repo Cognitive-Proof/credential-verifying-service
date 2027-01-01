@@ -14,7 +14,7 @@ const opts = program.opts();
 try {
   const verifier = new CredentialVerifier(loadConfig(opts.config));
   createApp(verifier).listen(Number(opts.port), () => {
-    console.log(`credential-verifying-service on :${opts.port} (${verifier.config.credentialTypes.length} credential types, ${verifier.trustList.description})`);
+    console.log(`credential-verifying-service on :${opts.port} (${verifier.config.credentialTypes.length} credential types, ${verifier.trustList.description}, ${verifier.registries.description})`);
   });
 } catch (e) {
   console.error(e instanceof ConfigError ? `Configuration error: ${e.message}` : e);
